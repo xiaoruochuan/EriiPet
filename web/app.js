@@ -1,7 +1,8 @@
-/* EriiPet Interactive Stage Controller & 60fps Particle Engine */
+/* EriiPet v2 — CrossPet-grade Interactive Stage, 4-Stage Shake Anger, Reminders & 60fps Particle Engine */
 (function () {
   "use strict";
 
+  const stage = document.getElementById("stage");
   const bubble = document.getElementById("bubble");
   const bubbleTag = document.getElementById("bubble-tag");
   const bubbleText = document.getElementById("bubble-text");
@@ -9,18 +10,32 @@
   const petBody = document.getElementById("pet-body");
   const glow = document.getElementById("glow");
   const nameplate = document.getElementById("nameplate");
+  const npName = document.getElementById("np-name");
   const npBond = document.getElementById("np-bond");
   const canvas = document.getElementById("fx-canvas");
   const ctx = canvas.getContext("2d");
 
+  const isWinWebView = !!(window.chrome && window.chrome.webview);
+
   let config = {
     scale: 1.0,
+    text_scale: 1.0,
+    custom_name: "",
     sakura: true,
     glow: true,
-    nameplate: true,
+    nameplate: false, // Default OFF per user request
+    power_save: false,
+    edge_dock: true,
     auto_idle: true,
     no_sleep: false,
-    stats: { pats: 0, pokes: 0, feeds: 0, games: 0, golden_eyes: 0, minutes: 0 }
+    shake_anger: true,
+    sit_remind: false,
+    sit_every: 45,
+    water_remind: false,
+    water_every: 60,
+    time_greet: true,
+    holiday_greet: true,
+    stats: { pats: 0, pokes: 0, feeds: 0, games: 0, golden_eyes: 0, shakes: 0, forgiven: 0, minutes: 0 }
   };
 
   let currentPose = "idle";
@@ -32,13 +47,15 @@
   let isSleeping = false;
   let isFarewell = false;
 
+  // CrossPet-style 4-stage shake-anger state: 0=calm, 1=dizzy, 2=puffed, 3=redhot, 4=sulking
+  let angerLevel = 0;
+  let angerCoolTimer = null;
+
+  // Break reminder trackers
+  let lastSitAt = Date.now();
+  let lastWaterAt = Date.now();
+
   const QUOTES = {
-    greeting: [
-      { tag: "绘梨衣の小本子", text: "早安！今天也要和绘梨衣一起玩哦~" },
-      { tag: "绘梨衣の小本子", text: "Sakura最好了。" },
-      { tag: "绘梨衣の小本子", text: "绘梨衣の桌面！这里好暖和~" },
-      { tag: "绘梨衣の小本子", text: "小黄鸭也准备好了，一起出发吧！" }
-    ],
     pat: [
       "暖呼呼的…最喜欢摸摸头了！",
       "Sakura的手好温暖呀~",
@@ -46,16 +63,32 @@
       "再摸一下嘛，绘梨衣很乖的。",
       "绘梨衣の专属摸头权！"
     ],
+    forgiven: [
+      "哼…看在摸摸头这么温柔的份上，原谅你啦 ♥",
+      "好吧好吧…下次不许再甩绘梨衣和小黄鸭了哦！",
+      "唔…原谅你了，Sakura最好了。"
+    ],
     poke: [
       "唔…戳绘梨衣干嘛呀？",
       "痒痒的…小黄鸭要歪掉啦！",
       "不要一直戳啦，绘梨衣会记在小本子上的哦。",
       "唔！(鼓脸) 再戳就要生气啦…"
     ],
-    shake: [
+    dizzy: [
       "呜哇…天旋地转啦，小黄鸭快掉下来了！",
-      "不要摇绘梨衣嘛…晕乎乎的 >_<",
-      "头晕啦…摸摸头才能哄好哦！"
+      "晕乎乎的…慢一点慢一点 >_<"
+    ],
+    puffed: [
+      "唔！(鼓脸) 不要再摇绘梨衣了啦！",
+      "小黄鸭都被晃晕了，绘梨衣要生气了哦！"
+    ],
+    redhot: [
+      "红温了！！再摇真的要放言灵·审判了哦！！",
+      "呼——冒蒸汽啦！绘梨衣真的生气啦！！"
+    ],
+    sulk: [
+      "（背过身赌气）……不理你了，摸摸头才哄得好。",
+      "哼…小怪兽生气了，快摸摸头哄哄绘梨衣…"
     ],
     notebook: [
       "04.24，和Sakura去东京天空树，世界上最暖和的地方在天空树的顶上。",
@@ -75,13 +108,9 @@
       "嘎嘎~ 小黄鸭说今天也很开心！",
       "泡澡的时候也要带着小黄鸭哦。"
     ],
-    teddy: [
-      "小熊也很乖，借你抱一下下~",
-      "抱着小熊就不会孤单啦。"
-    ],
     sakura: [
       "樱花飘下来了…像东京塔那天的风一样。",
-      "接住一片花瓣，许个愿吧❀",
+      "接住一片花瓣，许个愿吧 ❀",
       "樱花雨好漂亮，想和你一直看下去。"
     ],
     sleep: [
@@ -91,6 +120,14 @@
     golden_eyes: [
       "言灵·审判！……开玩笑的，绘梨衣才舍不得凶你。",
       "黄金瞳亮起来了！如果世界不喜欢你，那世界就是我的敌人！"
+    ],
+    sit_remind: [
+      "坐了好久啦！站起来伸个懒腰，和小黄鸭一起活动一下吧~",
+      "久坐提醒：起身走两步，看看窗外吧，绘梨衣在这里等你哦！"
+    ],
+    water_remind: [
+      "咕嘟咕嘟~ 该喝口水啦！不要忘记补充水分哦~",
+      "喝水时间到！绘梨衣举小本子提醒你喝一杯温水~"
     ],
     foods: {
       takoyaki: "是热乎乎的章鱼烧！啊呜——好好吃！",
@@ -104,8 +141,6 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
-  const isWinWebView = !!(window.chrome && window.chrome.webview);
-
   function postToHost(obj) {
     try {
       if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.erii) {
@@ -116,81 +151,45 @@
     } catch (_) {}
   }
 
-  // On Windows WebView2, forward mouse drag / click / dblclick / shake / right-click / hover to C# host
+  // ---- CrossPet-style Pointer Bridge for Windows DirectHost ----
   if (isWinWebView) {
-    let downPt = null;
-    let dragging = false;
-    let lastX = 0;
-    let swingDir = 0;
-    let swings = [];
-    let shook = false;
+    let down = null;
     let clickTimer = null;
 
     document.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      postToHost({ type: "context_menu", x: e.screenX, y: e.screenY });
+      postToHost({ type: "pointer", pointer: "menu" });
     });
 
     petWrap.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
-      downPt = { x: e.screenX, y: e.screenY };
-      lastX = e.screenX;
-      dragging = false;
-      shook = false;
-      swingDir = 0;
-      swings = [];
-      postToHost({ type: "drag_start", x: e.screenX, y: e.screenY });
+      down = { x: e.screenX, y: e.screenY };
     });
 
     window.addEventListener("mousemove", (e) => {
-      if (!downPt) return;
-      const dx = e.screenX - downPt.x;
-      const dy = e.screenY - downPt.y;
-      if (!dragging && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) {
-        dragging = true;
-      }
-      if (dragging) {
-        postToHost({ type: "drag_move", dx, dy });
-        const step = e.screenX - lastX;
-        lastX = e.screenX;
-        if (Math.abs(step) > 12) {
-          const dir = step > 0 ? 1 : -1;
-          if (swingDir !== 0 && dir !== swingDir) {
-            const now = Date.now();
-            swings = swings.filter((t) => now - t < 750);
-            swings.push(now);
-            if (swings.length >= 4 && !shook) {
-              shook = true;
-              window.EriiAPI.action("shake");
-            }
-          }
-          swingDir = dir;
-        }
+      if (!down) return;
+      if (Math.abs(e.screenX - down.x) > 4 || Math.abs(e.screenY - down.y) > 4) {
+        down = null;
+        if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+        // Hand off directly to native Win32 DragMove()!
+        postToHost({ type: "pointer", pointer: "drag" });
       }
     });
 
     window.addEventListener("mouseup", (e) => {
-      if (e.button !== 0 || !downPt) return;
-      const wasDrag = dragging;
-      downPt = null;
-      dragging = false;
-      postToHost({ type: "drag_end", dragged: wasDrag });
-      if (!wasDrag) {
-        if (clickTimer) {
-          clearTimeout(clickTimer);
+      if (e.button !== 0 || !down) return;
+      down = null;
+      if (clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+        postToHost({ type: "pointer", pointer: "dblclick" });
+      } else {
+        clickTimer = setTimeout(() => {
           clickTimer = null;
-          window.EriiAPI.action("notebook");
-        } else {
-          clickTimer = setTimeout(() => {
-            clickTimer = null;
-            window.EriiAPI.action("pat");
-          }, 230);
-        }
+          postToHost({ type: "pointer", pointer: "click" });
+        }, 220);
       }
     });
-
-    petWrap.addEventListener("mouseenter", () => postToHost({ type: "hover", over: true }));
-    petWrap.addEventListener("mouseleave", () => postToHost({ type: "hover", over: false }));
   }
 
   function incStat(key, delta = 1) {
@@ -209,6 +208,7 @@
     else if (score >= 10) lvl = 3;
     else if (score >= 3) lvl = 2;
     npBond.textContent = "♥".repeat(lvl);
+    npName.textContent = config.custom_name || "上杉绘梨衣";
   }
 
   function renderPose(pose) {
@@ -230,15 +230,15 @@
     clearTimeout(bubbleTimer);
     bubbleTimer = setTimeout(() => {
       bubble.classList.remove("show");
-      setTimeout(reportHitRects, 300);
+      setTimeout(reportHitRects, 260);
     }, duration);
-    setTimeout(reportHitRects, 60);
+    setTimeout(reportHitRects, 50);
   }
 
   function resetToIdleAfter(ms) {
     clearTimeout(poseTimer);
     poseTimer = setTimeout(() => {
-      if (isFarewell) return;
+      if (isFarewell || angerLevel >= 4) return;
       isSleeping = false;
       glow.classList.remove("golden");
       setAnim("");
@@ -246,7 +246,32 @@
     }, ms);
   }
 
-  // ---- Particle Engine (60fps) ----
+  function getHolidayGreeting() {
+    if (!config.holiday_greet) return null;
+    const d = new Date();
+    const mmdd = `${d.getMonth() + 1}-${d.getDate()}`;
+    const map = {
+      "1-1": "元旦快乐！新的一年，Sakura在哪儿，绘梨衣就在哪儿~",
+      "4-24": "今天是 04.24！和Sakura去东京天空树的纪念日，世界最暖和的地方在天空树顶上。",
+      "10-1": "国庆节快乐！今天可以一整天和绘梨衣一起打Switch啦~",
+      "10-31": "万圣节快乐！不给章鱼烧的话，小怪兽就要捣蛋啦~",
+      "12-25": "圣诞快乐！小黄鸭戴上了圣诞帽，绘梨衣把最甜的大福分给你~"
+    };
+    return map[mmdd] || null;
+  }
+
+  function getTimeGreeting() {
+    const h = new Date().getHours();
+    if (h < 5) return "凌晨啦…夜深人静，绘梨衣和小黄鸭陪着你，早点睡哦~";
+    if (h < 9) return "早安！新的一天，和小黄鸭一起出发吧~";
+    if (h < 12) return "上午好！绘梨衣の桌面元气满满~";
+    if (h < 14) return "中午啦，午饭吃章鱼烧还是草莓大福好呢？";
+    if (h < 18) return "下午好~ 阳光暖呼呼的，要不要陪绘梨衣打一局Switch？";
+    if (h < 22) return "晚上好，今天辛苦啦！摸摸头充充电吧~";
+    return "夜深啦，小怪兽也要早点休息哦~";
+  }
+
+  // ---- Particle Engine ----
   const particles = [];
 
   function resizeCanvas() {
@@ -261,74 +286,48 @@
     const h = window.innerHeight;
     if (kind === "sakura") {
       particles.push({
-        kind,
-        x: x ?? Math.random() * w,
-        y: y ?? -10,
-        vx: -0.45 - Math.random() * 0.55,
-        vy: 0.7 + Math.random() * 0.8,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.05,
-        size: 5 + Math.random() * 4.5,
-        alpha: 0.85,
-        life: 1,
-        decay: 0.0022
+        kind, x: x ?? Math.random() * w, y: y ?? -10,
+        vx: -0.45 - Math.random() * 0.55, vy: 0.7 + Math.random() * 0.8,
+        rot: Math.random() * Math.PI * 2, vrot: (Math.random() - 0.5) * 0.05,
+        size: 5 + Math.random() * 4.5, alpha: 0.85, life: 1, decay: 0.0024
       });
     } else if (kind === "heart") {
       particles.push({
-        kind,
-        x: x ?? w * 0.5 + (Math.random() - 0.5) * 90,
-        y: y ?? h * 0.48 + (Math.random() - 0.5) * 40,
-        vx: (Math.random() - 0.5) * 0.8,
-        vy: -1.2 - Math.random() * 1.1,
-        size: 9 + Math.random() * 6,
-        alpha: 1,
-        life: 1,
-        decay: 0.016,
+        kind, x: x ?? w * 0.5 + (Math.random() - 0.5) * 90, y: y ?? h * 0.5 + (Math.random() - 0.5) * 40,
+        vx: (Math.random() - 0.5) * 0.8, vy: -1.2 - Math.random() * 1.1,
+        size: 9 + Math.random() * 6, alpha: 1, life: 1, decay: 0.016,
         color: Math.random() > 0.4 ? "#ff5c7c" : "#ffb3c6"
       });
     } else if (kind === "sparkle" || kind === "gold") {
       particles.push({
-        kind,
-        x: x ?? w * 0.5 + (Math.random() - 0.5) * 140,
-        y: y ?? h * 0.55 + (Math.random() - 0.5) * 110,
-        vx: (Math.random() - 0.5) * 1.4,
-        vy: -0.8 - Math.random() * 1.2,
-        size: 4 + Math.random() * 5,
-        alpha: 1,
-        life: 1,
-        decay: 0.02,
+        kind, x: x ?? w * 0.5 + (Math.random() - 0.5) * 140, y: y ?? h * 0.55 + (Math.random() - 0.5) * 110,
+        vx: (Math.random() - 0.5) * 1.4, vy: -0.8 - Math.random() * 1.2,
+        size: 4 + Math.random() * 5, alpha: 1, life: 1, decay: 0.02,
         color: kind === "gold" ? "#ffd24c" : "#ffe699"
+      });
+    } else if (kind === "steam") {
+      particles.push({
+        kind, x: x ?? w * 0.5 + (Math.random() - 0.5) * 70, y: y ?? h * 0.36,
+        vx: (Math.random() - 0.5) * 0.9, vy: -1.4 - Math.random() * 0.8,
+        size: 8 + Math.random() * 7, alpha: 0.78, life: 1, decay: 0.02
       });
     } else if (kind === "zzz") {
       particles.push({
-        kind,
-        x: x ?? w * 0.62,
-        y: y ?? h * 0.46,
-        vx: 0.35,
-        vy: -0.65,
-        size: 11 + Math.random() * 4,
-        alpha: 0.9,
-        life: 1,
-        decay: 0.012
+        kind, x: x ?? w * 0.62, y: y ?? h * 0.46,
+        vx: 0.35, vy: -0.65, size: 11 + Math.random() * 4, alpha: 0.9, life: 1, decay: 0.012
       });
     } else if (kind === "tear") {
       particles.push({
-        kind,
-        x: x ?? w * 0.5 + (Math.random() - 0.5) * 70,
-        y: y ?? h * 0.52,
-        vx: (Math.random() - 0.5) * 2.2,
-        vy: -1.4 + Math.random() * 0.8,
-        size: 6,
-        alpha: 0.95,
-        life: 1,
-        decay: 0.025
+        kind, x: x ?? w * 0.5 + (Math.random() - 0.5) * 70, y: y ?? h * 0.52,
+        vx: (Math.random() - 0.5) * 2.2, vy: -1.4 + Math.random() * 0.8,
+        size: 6, alpha: 0.95, life: 1, decay: 0.025
       });
     }
   }
 
   function burst(kind, count) {
     for (let i = 0; i < count; i++) {
-      setTimeout(() => spawnParticle(kind), i * 55);
+      setTimeout(() => spawnParticle(kind), i * 50);
     }
   }
 
@@ -354,18 +353,21 @@
   let frameCount = 0;
   function tickParticles() {
     frameCount++;
+    if (config.power_save && frameCount % 2 !== 0) {
+      requestAnimationFrame(tickParticles);
+      return;
+    }
     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
 
-    // Ambient sakura petals
-    if (config.sakura && frameCount % 26 === 0 && particles.length < 36) {
+    const idleSec = (Date.now() - lastInteraction) / 1000;
+    const allowAmbient = !config.power_save || idleSec < 12;
+
+    if (config.sakura && allowAmbient && frameCount % 28 === 0 && particles.length < 32) {
       spawnParticle("sakura");
     }
-    if (isSleeping && frameCount % 55 === 0) {
-      spawnParticle("zzz");
-    }
-    if (currentPose === "golden_eyes" && frameCount % 8 === 0) {
-      spawnParticle("gold");
-    }
+    if (isSleeping && frameCount % 55 === 0) spawnParticle("zzz");
+    if (currentPose === "golden_eyes" && frameCount % 9 === 0) spawnParticle("gold");
+    if (angerLevel === 3 && frameCount % 10 === 0) spawnParticle("steam");
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -376,6 +378,8 @@
         p.rot += p.vrot;
       } else if (p.kind === "tear") {
         p.vy += 0.12;
+      } else if (p.kind === "steam") {
+        p.size += 0.18;
       }
       p.life -= p.decay;
       if (p.life <= 0 || p.y > window.innerHeight + 20) {
@@ -401,6 +405,11 @@
       } else if (p.kind === "sparkle" || p.kind === "gold") {
         ctx.fillStyle = p.color;
         drawStar(ctx, p.x, p.y, p.size);
+      } else if (p.kind === "steam") {
+        ctx.fillStyle = "rgba(255, 240, 242, 0.85)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * 0.5, 0, Math.PI * 2);
+        ctx.fill();
       } else if (p.kind === "zzz") {
         ctx.fillStyle = "#7b4b7a";
         ctx.font = `700 ${p.size}px sans-serif`;
@@ -416,8 +425,8 @@
     requestAnimationFrame(tickParticles);
   }
 
-  // ---- Hit Region Sync (Pixel-level click-through) ----
-  function reportHitRects() {
+  // ---- Hit Region Sync ----
+  function computeHitRects() {
     const rects = [];
     const addEl = (el, pad = 4) => {
       if (!el) return;
@@ -431,15 +440,19 @@
         });
       }
     };
-    addEl(petBody, 6);
+    addEl(petBody, 4);
     if (config.nameplate && !nameplate.classList.contains("off")) addEl(nameplate, 4);
-    if (bubble.classList.contains("show")) addEl(bubble, 6);
-    postToHost({ type: "hit_rects", rects });
+    if (bubble.classList.contains("show")) addEl(bubble, 5);
+    return rects;
   }
 
-  // ---- Natural Blinking & Autonomous Idle ----
+  function reportHitRects() {
+    postToHost({ type: "hit_rects", rects: computeHitRects() });
+  }
+
+  // ---- Natural Blinking, Autonomous Idle & Break Reminders ----
   setInterval(() => {
-    if (currentPose === "idle" && !isSleeping && !isFarewell) {
+    if (currentPose === "idle" && !isSleeping && !isFarewell && angerLevel === 0) {
       renderPose("blink");
       setTimeout(() => {
         if (currentPose === "blink") renderPose("idle");
@@ -449,18 +462,44 @@
 
   setInterval(() => {
     if (isFarewell) return;
-    const idleSec = (Date.now() - lastInteraction) / 1000;
-    if (!config.no_sleep && idleSec > 360 && !isSleeping) {
+    const now = Date.now();
+    const hour = new Date().getHours();
+    const quietNight = hour >= 23 || hour < 7;
+
+    // Sedentary & water break reminders (CrossPet-style!)
+    if (!quietNight && angerLevel < 3) {
+      if (config.sit_remind && (now - lastSitAt) >= (config.sit_every || 45) * 60000) {
+        lastSitAt = now;
+        renderPose("notebook");
+        setAnim("anim-happy");
+        burst("sparkle", 6);
+        say(pick(QUOTES.sit_remind), "久坐提醒 ❀", 12000);
+        resetToIdleAfter(10000);
+        return;
+      }
+      if (config.water_remind && (now - lastWaterAt) >= (config.water_every || 60) * 60000) {
+        lastWaterAt = now;
+        renderPose("eating");
+        setAnim("anim-happy");
+        burst("sparkle", 6);
+        say(pick(QUOTES.water_remind), "喝水提醒 💧", 12000);
+        resetToIdleAfter(10000);
+        return;
+      }
+    }
+
+    const idleSec = (now - lastInteraction) / 1000;
+    if (!config.no_sleep && idleSec > 600 && !isSleeping && angerLevel === 0) {
       isSleeping = true;
       renderPose("sleeping");
       setAnim("anim-sleep");
       say(pick(QUOTES.sleep), "绘梨衣睡着了…", 5000);
       return;
     }
-    if (config.auto_idle && !isSleeping && currentPose === "idle" && idleSec > 18) {
+    if (config.auto_idle && !isSleeping && currentPose === "idle" && angerLevel === 0 && idleSec > 20) {
       const pool = ["gaming", "ducky", "sakura", "notebook", "eating"];
       const act = pick(pool);
-      if (act === "eating") window.EriiAPI.feed("takoyaki");
+      if (act === "eating") window.EriiAPI.feed("takoyaki", true);
       else window.EriiAPI.action(act, true);
     }
   }, 24000);
@@ -470,20 +509,20 @@
     postToHost({ type: "open_notebook" });
   });
 
-  // ---- Public API called from Python GTK Host ----
+  // ---- Public API ----
   window.EriiAPI = {
+    getHitRects: computeHitRects,
+
     init(cfg) {
       this.updateConfig(cfg);
       resizeCanvas();
       renderPose("idle");
       updateBondBadge();
-      const hour = new Date().getHours();
-      let greet = pick(QUOTES.greeting).text;
-      if (hour < 9) greet = "早安！新的一天，绘梨衣和小黄鸭陪你开始哦~";
-      else if (hour >= 23 || hour < 5) greet = "夜深啦，小怪兽也要早点休息哦~";
+      const holiday = getHolidayGreeting();
+      const greet = holiday || (config.time_greet !== false ? getTimeGreeting() : "Sakura最好了。");
       setTimeout(() => {
-        say(greet, "绘梨衣の小本子", 5500);
-        burst("sakura", 7);
+        say(greet, holiday ? "节日快乐 ❀" : "绘梨衣の小本子", 5800);
+        burst("sakura", 8);
         reportHitRects();
       }, 350);
     },
@@ -492,6 +531,7 @@
       config = Object.assign(config, cfg || {});
       glow.classList.toggle("off", !config.glow);
       nameplate.classList.toggle("off", !config.nameplate);
+      document.documentElement.style.setProperty("--text-scale", String(config.text_scale || 1.0));
       updateBondBadge();
       setTimeout(reportHitRects, 80);
     },
@@ -499,6 +539,10 @@
     setScale() {
       resizeCanvas();
       setTimeout(reportHitRects, 100);
+    },
+
+    setYield(on) {
+      stage.classList.toggle("yield", !!on);
     },
 
     setDocked(side) {
@@ -514,13 +558,74 @@
       setTimeout(reportHitRects, 120);
     },
 
+    // CrossPet-style 4-stage shake-anger progression!
+    shaken() {
+      if (isFarewell || !config.shake_anger) return;
+      lastInteraction = Date.now();
+      isSleeping = false;
+      incStat("shakes");
+      angerLevel = Math.min(4, angerLevel + 1);
+      clearTimeout(angerCoolTimer);
+
+      if (angerLevel === 1) {
+        renderPose("shy_cry");
+        setAnim("anim-shake");
+        burst("tear", 4);
+        say(pick(QUOTES.dizzy), "呜哇…晕乎乎 >_<", 4200);
+        resetToIdleAfter(4000);
+        angerCoolTimer = setTimeout(() => { angerLevel = 0; }, 12000);
+      } else if (angerLevel === 2) {
+        renderPose("shy_cry");
+        setAnim("anim-shake");
+        burst("steam", 5);
+        say(pick(QUOTES.puffed), "不耐烦鼓脸！", 4400);
+        resetToIdleAfter(4200);
+        angerCoolTimer = setTimeout(() => { angerLevel = 0; }, 15000);
+      } else if (angerLevel === 3) {
+        renderPose("golden_eyes");
+        setAnim("anim-redhot");
+        glow.classList.add("golden");
+        burst("steam", 12);
+        burst("gold", 10);
+        say(pick(QUOTES.redhot), "✦ 红温冒蒸汽！！ ✦", 5200, true);
+        clearTimeout(poseTimer);
+        poseTimer = setTimeout(() => {
+          angerLevel = 4;
+          glow.classList.remove("golden");
+          renderPose("shy_cry");
+          setAnim("anim-sulk");
+          say(pick(QUOTES.sulk), "赌气中…（摸摸头哄好）", 7000);
+        }, 4200);
+      } else {
+        renderPose("shy_cry");
+        setAnim("anim-sulk");
+        say(pick(QUOTES.sulk), "赌气中…（摸摸头哄好）", 6000);
+      }
+    },
+
     action(kind, quiet = false) {
       if (isFarewell) return;
       if (!quiet) lastInteraction = Date.now();
       isSleeping = false;
       glow.classList.remove("golden");
 
+      // Patting while sulking/angry forgives her!
+      if (kind === "pat" && angerLevel >= 3) {
+        angerLevel = 0;
+        clearTimeout(angerCoolTimer);
+        incStat("pats");
+        incStat("forgiven");
+        renderPose("happy");
+        setAnim("anim-pat");
+        burst("heart", 10);
+        burst("sparkle", 6);
+        say(pick(QUOTES.forgiven), "哄好啦 ♥", 4800);
+        resetToIdleAfter(3800);
+        return;
+      }
+
       if (kind === "pat") {
+        angerLevel = 0;
         incStat("pats");
         renderPose("happy");
         setAnim("anim-pat");
@@ -544,11 +649,7 @@
         say(pick(QUOTES.poke), "绘梨衣的小抗议", 3800);
         resetToIdleAfter(3200);
       } else if (kind === "shake") {
-        renderPose("shy_cry");
-        setAnim("anim-shake");
-        burst("tear", 6);
-        say(pick(QUOTES.shake), "晕乎乎 >_<", 4600);
-        resetToIdleAfter(4200);
+        this.shaken();
       } else if (kind === "notebook") {
         renderPose("notebook");
         setAnim("");
@@ -569,17 +670,10 @@
         burst("heart", 4);
         say(pick(QUOTES.ducky), "小黄鸭时间", 5200);
         resetToIdleAfter(9000);
-      } else if (kind === "teddy") {
-        if (!quiet) incStat("games");
-        renderPose("teddy");
-        setAnim("");
-        burst("heart", 4);
-        say(pick(QUOTES.teddy), "抱抱小熊", 5200);
-        resetToIdleAfter(9000);
       } else if (kind === "sakura") {
         renderPose("sakura");
         setAnim("");
-        burst("sakura", 14);
+        burst("sakura", 16);
         say(pick(QUOTES.sakura), "樱花雨 ❀", 5600);
         resetToIdleAfter(9000);
       } else if (kind === "sleep") {
@@ -603,11 +697,13 @@
       }
     },
 
-    feed(foodId) {
+    feed(foodId, quiet = false) {
       if (isFarewell) return;
-      lastInteraction = Date.now();
+      if (!quiet) {
+        lastInteraction = Date.now();
+        incStat("feeds");
+      }
       isSleeping = false;
-      incStat("feeds");
       glow.classList.remove("golden");
       renderPose("eating");
       setAnim("anim-happy");

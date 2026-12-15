@@ -2,17 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.Wpf;
+using Microsoft.Win32;
 using Forms = System.Windows.Forms;
+using WpfWebView2 = Microsoft.Web.WebView2.Wpf.WebView2;
 
 namespace EriiPet
 {
@@ -23,21 +23,36 @@ namespace EriiPet
         public int feeds { get; set; }
         public int games { get; set; }
         public int golden_eyes { get; set; }
+        public int shakes { get; set; }
+        public int forgiven { get; set; }
         public int minutes { get; set; }
         public string first_met { get; set; }
     }
 
     public class PetState
     {
-        public double? x { get; set; }
-        public double? y { get; set; }
+        public int? x { get; set; }
+        public int? y { get; set; }
         public double scale { get; set; } = 1.0;
+        public double text_scale { get; set; } = 1.0;
+        public string custom_name { get; set; } = "";
         public bool always_on_top { get; set; } = true;
         public bool sakura { get; set; } = true;
         public bool glow { get; set; } = true;
-        public bool nameplate { get; set; } = true;
+        public bool nameplate { get; set; } = false; // Default OFF per user request
+        public bool power_save { get; set; } = false;
+        public bool edge_dock { get; set; } = true;
         public bool auto_idle { get; set; } = true;
         public bool no_sleep { get; set; } = false;
+        public bool shake_anger { get; set; } = true;
+        public bool sit_remind { get; set; } = false;
+        public int sit_every { get; set; } = 45;
+        public bool water_remind { get; set; } = false;
+        public int water_every { get; set; } = 60;
+        public bool time_greet { get; set; } = true;
+        public bool holiday_greet { get; set; } = true;
+        public bool fullscreen_hide { get; set; } = true;
+        public string hide_hotkey { get; set; } = "P"; // "P" | "H" | "off"
         public string docked { get; set; } = null;
         public PetStats stats { get; set; } = new PetStats();
     }
@@ -51,57 +66,52 @@ namespace EriiPet
         {
             bool createdNew;
             _singleInstance = new Mutex(true, "Global\\EriiPet_SingleInstance_Mutex", out createdNew);
-            if (!createdNew)
-            {
-                return;
-            }
+            if (!createdNew) return;
 
-            var app = new Application();
-            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            var host = new EriiWindow();
-            host.Show();
+            Forms.Application.EnableVisualStyles();
+            var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            var controller = new EriiController();
+            controller.Start();
             app.Run();
         }
     }
 
-    public class EriiWindow : Window
+    public sealed class EriiController
     {
-        private const double BaseW = 340.0;
-        private const double BaseH = 380.0;
-        private const int GWL_EXSTYLE = -20;
-        private const int WS_EX_TRANSPARENT = 0x00000020;
-        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const double BaseW = 320.0;
+        private const double BaseH = 365.0;
+        private const int HotkeyId = 0xE711;
+        private const int WM_HOTKEY = 0x0312;
+        private const uint MOD_ALT = 0x0001;
+        private const uint MOD_CONTROL = 0x0002;
+        private const string AutostartKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string AutostartName = "EriiPet";
 
-        [DllImport("user32.dll")]
-        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-
-        [DllImport("user32.dll")]
-        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
-
-        [DllImport("user32.dll")]
-        private static extern short GetAsyncKeyState(int vKey);
-
+        private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+        private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private readonly string _appDir;
         private readonly string _webDir;
         private readonly string _dataDir;
         private readonly string _statePath;
-        private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
+
+        private CoreWebView2Environment _env;
+        private DirectHost _host;
+        private Forms.NotifyIcon _tray;
+        private Forms.ContextMenuStrip _openMenu;
+        private Window _settingsWin;
+        private WpfWebView2 _settingsWv;
+        private Window _notebookWin;
+        private WpfWebView2 _notebookWv;
 
         private PetState _state;
-        private WebView2 _wv;
-        private Forms.NotifyIcon _tray;
-        private Window _notebookWin;
-        private WebView2 _notebookWv;
-        private DispatcherTimer _yieldTimer;
-        private DispatcherTimer _minuteTimer;
-
+        private bool _ready;
         private bool _hidden;
-        private bool _yielding;
-        private bool _peeking;
-        private double _dragOriginLeft;
-        private double _dragOriginTop;
+        private bool _fullscreenHidden;
+        private bool _dockPeeking;
+        private string _lastHitJson;
+        private double _zoom = 1.0;
 
-        public EriiWindow()
+        public EriiController()
         {
             _appDir = AppDomain.CurrentDomain.BaseDirectory;
             _webDir = Path.Combine(_appDir, "web");
@@ -111,50 +121,41 @@ namespace EriiPet
             );
             _statePath = Path.Combine(_dataDir, "state.json");
             Directory.CreateDirectory(_dataDir);
-
             _state = LoadState();
+        }
 
-            Title = "上杉绘梨衣 · EriiPet";
-            WindowStyle = WindowStyle.None;
-            AllowsTransparency = true;
-            Background = System.Windows.Media.Brushes.Transparent;
-            ResizeMode = ResizeMode.NoResize;
-            ShowInTaskbar = false;
-            Topmost = _state.always_on_top;
-
-            Width = BaseW * _state.scale;
-            Height = BaseH * _state.scale;
-
-            var wa = SystemParameters.WorkArea;
-            if (_state.x.HasValue && _state.y.HasValue)
+        public void Start()
+        {
+            _host = new DirectHost(true) { Topmost = _state.always_on_top };
+            _host.MessageHook = (msg, wp) =>
             {
-                Left = _state.x.Value;
-                Top = _state.y.Value;
-            }
-            else
-            {
-                Left = wa.Right - Width - 28;
-                Top = wa.Bottom - Height - 16;
-            }
-
-            _wv = new WebView2();
-            _wv.DefaultBackgroundColor = System.Drawing.Color.Transparent;
-            Content = _wv;
-
-            Loaded += async (_, __) =>
-            {
-                ApplyToolWindowStyle();
-                await InitWebViewAsync();
+                if (msg == WM_HOTKEY && wp.ToInt32() == HotkeyId)
+                {
+                    _ui.BeginInvoke(new Action(ToggleHidden));
+                    return true;
+                }
+                return false;
             };
+            _host.HandleCreated += (_, __) =>
+            {
+                ResizeHost();
+                RestorePosition();
+                RegisterHideHotkey();
+            };
+            _host.DpiChanged += (_, __) => _ui.BeginInvoke(new Action(() =>
+            {
+                _lastHitJson = null;
+                ResizeHost();
+            }));
+            _host.Load += async (_, __) => await InitWebAsync();
+            _host.Show();
 
             SetupTray();
 
-            _yieldTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
-            _yieldTimer.Tick += (_, __) => PollModifierYield();
-            _yieldTimer.Start();
-
-            _minuteTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            _minuteTimer.Tick += (_, __) =>
+            Every(TimeSpan.FromMilliseconds(220), () => { _ = UpdateHitRectsAsync(); });
+            Every(TimeSpan.FromMilliseconds(90), UpdateDockHover);
+            Every(TimeSpan.FromMilliseconds(800), CheckFullscreen);
+            Every(TimeSpan.FromMinutes(1), () =>
             {
                 if (!_hidden)
                 {
@@ -162,72 +163,38 @@ namespace EriiPet
                     SaveState();
                     RefreshNotebook();
                 }
-            };
-            _minuteTimer.Start();
+            });
         }
 
-        private void ApplyToolWindowStyle()
+        private void Every(TimeSpan interval, Action action)
         {
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd == IntPtr.Zero) return;
-            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
-            SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW);
+            var t = new DispatcherTimer { Interval = interval };
+            t.Tick += (_, __) => { try { action(); } catch { } };
+            t.Start();
         }
 
-        private void SetClickThrough(bool enable)
-        {
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (hwnd == IntPtr.Zero) return;
-            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
-            if (enable)
-                SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT);
-            else
-                SetWindowLong(hwnd, GWL_EXSTYLE, ex & ~WS_EX_TRANSPARENT);
-        }
-
-        private void PollModifierYield()
-        {
-            if (_hidden) return;
-            var pos = Forms.Control.MousePosition;
-            var source = PresentationSource.FromVisual(this);
-            double dpiX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-            double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-            double mx = pos.X / dpiX;
-            double my = pos.Y / dpiY;
-
-            bool over = mx >= Left && mx <= Left + Width && my >= Top && my <= Top + Height;
-            bool ctrl = (GetAsyncKeyState(0x11) & 0x8000) != 0; // VK_CONTROL
-            bool alt = (GetAsyncKeyState(0x12) & 0x8000) != 0;  // VK_MENU
-            bool wantYield = over && (ctrl || alt);
-
-            if (wantYield != _yielding)
-            {
-                _yielding = wantYield;
-                Opacity = wantYield ? 0.28 : 1.0;
-                SetClickThrough(wantYield);
-            }
-        }
-
-        private async Task InitWebViewAsync()
+        private async Task InitWebAsync()
         {
             try
             {
-                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
-                await _wv.EnsureCoreWebView2Async(env);
-                _wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
-                _wv.CoreWebView2.Settings.AreDevToolsEnabled = false;
-                _wv.CoreWebView2.Settings.IsStatusBarEnabled = false;
-                _wv.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "eriipet.local",
-                    _webDir,
-                    CoreWebView2HostResourceAccessKind.Allow
-                );
-                _wv.CoreWebView2.WebMessageReceived += OnWebMessage;
-                _wv.CoreWebView2.NavigationCompleted += (_, __) =>
+                _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
+                await _host.Web.EnsureCoreWebView2Async(_env);
+                var core = _host.Web.CoreWebView2;
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.AreDevToolsEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+                core.SetVirtualHostNameToFolderMapping("eriipet.local", _webDir, CoreWebView2HostResourceAccessKind.Allow);
+                core.WebMessageReceived += OnWebMessage;
+                core.NavigationCompleted += (_, __) =>
                 {
-                    EvalJs($"window.EriiAPI && window.EriiAPI.init({_json.Serialize(_state)})");
+                    _ready = true;
+                    EvalJs($"window.EriiAPI && window.EriiAPI.init({_json.Serialize(BuildWebConfig())})");
+                    if (!string.IsNullOrEmpty(_state.docked) && _state.edge_dock)
+                    {
+                        EvalJs($"window.EriiAPI && window.EriiAPI.setDocked({_json.Serialize(_state.docked)})");
+                    }
                 };
-                _wv.CoreWebView2.Navigate("https://eriipet.local/index.html");
+                core.Navigate("https://eriipet.local/index.html");
             }
             catch (Exception ex)
             {
@@ -241,14 +208,46 @@ namespace EriiPet
             }
         }
 
+        private Dictionary<string, object> BuildWebConfig()
+        {
+            var dict = _json.Deserialize<Dictionary<string, object>>(_json.Serialize(_state));
+            dict["autostart"] = IsAutostartEnabled();
+            return dict;
+        }
+
         private void EvalJs(string code)
         {
             try
             {
-                if (_wv?.CoreWebView2 != null)
+                if (_host?.Web?.CoreWebView2 != null)
+                    _ = _host.Web.CoreWebView2.ExecuteScriptAsync(code);
+            }
+            catch { }
+        }
+
+        private async Task UpdateHitRectsAsync()
+        {
+            if (_host == null || !_ready || (Forms.Control.MouseButtons & Forms.MouseButtons.Left) != 0) return;
+            try
+            {
+                var raw = await _host.Web.CoreWebView2.ExecuteScriptAsync("window.EriiAPI ? JSON.stringify(window.EriiAPI.getHitRects()) : 'null'");
+                if (raw == _lastHitJson || raw == "null" || string.IsNullOrEmpty(raw)) return;
+                _lastHitJson = raw;
+                var inner = _json.Deserialize<string>(raw);
+                if (!( _json.DeserializeObject(inner) is object[] list)) return;
+                var rects = new List<Rectangle>();
+                foreach (var item in list)
                 {
-                    _ = _wv.CoreWebView2.ExecuteScriptAsync(code);
+                    if (item is Dictionary<string, object> r)
+                    {
+                        int rx = (int)Math.Floor(Convert.ToDouble(r["x"]) * _zoom);
+                        int ry = (int)Math.Floor(Convert.ToDouble(r["y"]) * _zoom);
+                        int rw = (int)Math.Ceiling(Convert.ToDouble(r["w"]) * _zoom);
+                        int rh = (int)Math.Ceiling(Convert.ToDouble(r["h"]) * _zoom);
+                        rects.Add(new Rectangle(rx, ry, Math.Max(1, rw), Math.Max(1, rh)));
+                    }
                 }
+                _host.SetHitRects(rects);
             }
             catch { }
         }
@@ -261,73 +260,13 @@ namespace EriiPet
                 if (msg == null || !msg.ContainsKey("type")) return;
                 var kind = Convert.ToString(msg["type"]);
 
-                if (kind == "drag_start")
+                if (kind == "pointer")
                 {
-                    _dragOriginLeft = Left;
-                    _dragOriginTop = Top;
-                    if (!string.IsNullOrEmpty(_state.docked))
-                    {
-                        _state.docked = null;
-                        EvalJs("window.EriiAPI && window.EriiAPI.setDocked(null)");
-                    }
-                }
-                else if (kind == "drag_move")
-                {
-                    var source = PresentationSource.FromVisual(this);
-                    double dpiX = source?.CompositionTarget?.TransformToDevice.M11 ?? 1.0;
-                    double dpiY = source?.CompositionTarget?.TransformToDevice.M22 ?? 1.0;
-                    double dx = Convert.ToDouble(msg["dx"]) / dpiX;
-                    double dy = Convert.ToDouble(msg["dy"]) / dpiY;
-                    Left = _dragOriginLeft + dx;
-                    Top = _dragOriginTop + dy;
-                }
-                else if (kind == "drag_end")
-                {
-                    bool dragged = msg.ContainsKey("dragged") && Convert.ToBoolean(msg["dragged"]);
-                    if (dragged)
-                    {
-                        var wa = SystemParameters.WorkArea;
-                        string dock = null;
-                        if (Left <= wa.Left + 18)
-                        {
-                            dock = "left";
-                            Left = wa.Left - Width * 0.36;
-                            Top = Math.Max(wa.Top, Math.Min(wa.Bottom - Height, Top));
-                        }
-                        else if (Left + Width >= wa.Right - 18)
-                        {
-                            dock = "right";
-                            Left = wa.Right - Width * 0.64;
-                            Top = Math.Max(wa.Top, Math.Min(wa.Bottom - Height, Top));
-                        }
-                        _state.docked = dock;
-                        _state.x = Left;
-                        _state.y = Top;
-                        SaveState();
-                        EvalJs($"window.EriiAPI && window.EriiAPI.setDocked({_json.Serialize(dock)})");
-                    }
-                }
-                else if (kind == "hover")
-                {
-                    bool over = msg.ContainsKey("over") && Convert.ToBoolean(msg["over"]);
-                    var wa = SystemParameters.WorkArea;
-                    if (_state.docked == "left")
-                    {
-                        _peeking = over;
-                        Left = over ? wa.Left - Width * 0.10 : wa.Left - Width * 0.36;
-                        EvalJs($"window.EriiAPI && window.EriiAPI.setPeek({(over ? "true" : "false")})");
-                    }
-                    else if (_state.docked == "right")
-                    {
-                        _peeking = over;
-                        Left = over ? wa.Right - Width * 0.90 : wa.Right - Width * 0.64;
-                        EvalJs($"window.EriiAPI && window.EriiAPI.setPeek({(over ? "true" : "false")})");
-                    }
-                }
-                else if (kind == "context_menu")
-                {
-                    var menu = BuildContextMenu();
-                    menu.Show(Forms.Control.MousePosition);
+                    var p = Convert.ToString(msg["pointer"]);
+                    if (p == "drag") _ui.BeginInvoke(new Action(Drag));
+                    else if (p == "click") EvalJs("window.EriiAPI && window.EriiAPI.action('pat')");
+                    else if (p == "dblclick") EvalJs("window.EriiAPI && window.EriiAPI.action('notebook')");
+                    else if (p == "menu") _ui.BeginInvoke(new Action(ShowContextMenu));
                 }
                 else if (kind == "stat")
                 {
@@ -340,21 +279,257 @@ namespace EriiPet
                         case "feeds": _state.stats.feeds += delta; break;
                         case "games": _state.stats.games += delta; break;
                         case "golden_eyes": _state.stats.golden_eyes += delta; break;
+                        case "shakes": _state.stats.shakes += delta; break;
+                        case "forgiven": _state.stats.forgiven += delta; break;
                     }
                     SaveState();
                     RefreshNotebook();
                 }
                 else if (kind == "open_notebook")
                 {
-                    OpenNotebook();
+                    _ui.BeginInvoke(new Action(OpenNotebook));
+                }
+                else if (kind == "open_settings")
+                {
+                    _ui.BeginInvoke(new Action(OpenSettings));
                 }
             }
             catch { }
         }
 
-        private Forms.ContextMenuStrip BuildContextMenu()
+        // ---- CrossPet-style native Win32 smooth drag + 4-stage shake detection ----
+        private void Drag()
         {
+            Undock();
+            double turn = 18.0 * _host.DpiScale;
+            bool shook = false;
+            double swingX = _host.Left;
+            int swingDir = 0;
+            var swings = new List<DateTime>();
+            var lastShake = DateTime.MinValue;
+
+            EventHandler onMove = (_, __) =>
+            {
+                if (!_state.shake_anger) return;
+                double x = _host.Left;
+                if (swingDir == 0)
+                {
+                    if (Math.Abs(x - swingX) > turn) { swingDir = x > swingX ? 1 : -1; swingX = x; }
+                }
+                else if ((x - swingX) * swingDir > 0)
+                {
+                    swingX = x;
+                }
+                else if ((swingX - x) * swingDir > turn)
+                {
+                    swingDir = -swingDir;
+                    swingX = x;
+                    var now = DateTime.UtcNow;
+                    swings.Add(now);
+                    swings.RemoveAll(t => (now - t).TotalSeconds > 0.9);
+                    if (swings.Count >= 2 && (now - lastShake).TotalSeconds > 0.35)
+                    {
+                        shook = true;
+                        lastShake = now;
+                        EvalJs("window.EriiAPI && window.EriiAPI.shaken()");
+                    }
+                }
+            };
+
+            _host.LocationChanged += onMove;
+            try { _host.DragMove(); } catch { }
+            _host.LocationChanged -= onMove;
+
+            _state.x = _host.Left;
+            _state.y = _host.Top;
+            SaveState();
+            if (!shook) CheckDock();
+        }
+
+        // ---- Edge-docking & hover-peek ----
+        private void Undock()
+        {
+            if (string.IsNullOrEmpty(_state.docked)) return;
+            _state.docked = null;
+            _dockPeeking = false;
+            SaveState();
+            EvalJs("window.EriiAPI && window.EriiAPI.setDocked(null)");
+        }
+
+        private void CheckDock()
+        {
+            if (!_state.edge_dock || !_host.IsHandleCreated) return;
+            var scr = Forms.Screen.FromHandle(_host.Handle);
+            var wa = scr.WorkingArea;
+            var others = Forms.Screen.AllScreens.Where(s => !s.Equals(scr)).Select(s => s.Bounds).ToList();
+            bool HasNeighbor(bool left) => others.Any(o =>
+                o.Top < _host.Bottom && o.Bottom > _host.Top &&
+                (left ? Math.Abs(o.Right - scr.Bounds.Left) < 4 : Math.Abs(o.Left - scr.Bounds.Right) < 4));
+
+            int mid = _host.Left + _host.Width / 2;
+            double reach = _host.Width * 0.32;
+            string side = null;
+            if (mid - wa.Left < reach && !HasNeighbor(true)) side = "left";
+            else if (wa.Right - mid < reach && !HasNeighbor(false)) side = "right";
+
+            if (side != null)
+            {
+                _state.docked = side;
+                _dockPeeking = false;
+                int nx = side == "left" ? wa.Left - (int)(_host.Width * 0.38) : wa.Right - (int)(_host.Width * 0.62);
+                int ny = Math.Max(wa.Top, Math.Min(wa.Bottom - _host.Height, _host.Top));
+                _host.Location = new Point(nx, ny);
+                _state.x = nx;
+                _state.y = ny;
+                SaveState();
+                EvalJs($"window.EriiAPI && window.EriiAPI.setDocked({_json.Serialize(side)})");
+            }
+        }
+
+        private void UpdateDockHover()
+        {
+            if (string.IsNullOrEmpty(_state.docked) || !_host.IsHandleCreated || _hidden) return;
+            if ((Forms.Control.MouseButtons & Forms.MouseButtons.Left) != 0) return;
+            bool over = _host.MouseOverHit;
+            if (over == _dockPeeking) return;
+            _dockPeeking = over;
+            var wa = Forms.Screen.FromHandle(_host.Handle).WorkingArea;
+            int nx;
+            if (_state.docked == "left")
+                nx = over ? wa.Left - (int)(_host.Width * 0.12) : wa.Left - (int)(_host.Width * 0.38);
+            else
+                nx = over ? wa.Right - (int)(_host.Width * 0.88) : wa.Right - (int)(_host.Width * 0.62);
+            _host.Location = new Point(nx, _host.Top);
+            EvalJs($"window.EriiAPI && window.EriiAPI.setPeek({(over ? "true" : "false")})");
+        }
+
+        // ---- Resize & Position ----
+        private void ResizeHost()
+        {
+            if (_host == null || !_host.IsHandleCreated) return;
+            double dpi = _host.DpiScale;
+            _zoom = _state.scale * dpi;
+            int oldW = _host.Width, oldH = _host.Height;
+            int nw = (int)Math.Round(BaseW * _zoom);
+            int nh = (int)Math.Round(BaseH * _zoom);
+            if (_host.Left > -5000)
+            {
+                _host.Location = new Point(_host.Left + (oldW - nw) / 2, _host.Top + (oldH - nh));
+            }
+            _host.Size = new Size(nw, nh);
+            if (_host.Web != null) _host.Web.ZoomFactor = _state.scale;
+            _lastHitJson = null;
+        }
+
+        private void RestorePosition()
+        {
+            var wa = Forms.Screen.PrimaryScreen.WorkingArea;
+            if (_state.x.HasValue && _state.y.HasValue)
+            {
+                _host.Location = new Point(_state.x.Value, _state.y.Value);
+            }
+            else
+            {
+                _host.Location = new Point(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
+            }
+        }
+
+        private void Recenter()
+        {
+            _hidden = false;
+            _fullscreenHidden = false;
+            _state.docked = null;
+            _dockPeeking = false;
+            var wa = Forms.Screen.PrimaryScreen.WorkingArea;
+            _host.ForcePassThrough = false;
+            _host.SetVisible(true);
+            _host.Location = new Point(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
+            _state.x = _host.Left;
+            _state.y = _host.Top;
+            SaveState();
+            EvalJs("window.EriiAPI && window.EriiAPI.setDocked(null)");
+            EvalJs("window.EriiAPI && window.EriiAPI.action('happy')");
+        }
+
+        private void ToggleHidden()
+        {
+            _hidden = !_hidden;
+            _host.ForcePassThrough = _hidden;
+            _host.SetVisible(!_hidden);
+            if (!_hidden) EvalJs("window.EriiAPI && window.EriiAPI.action('happy')");
+        }
+
+        // ---- Fullscreen auto-hide ----
+        private void CheckFullscreen()
+        {
+            if (!_state.fullscreen_hide || _hidden || !_host.IsHandleCreated) return;
+            IntPtr fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero || fg == _host.Handle) return;
+            var scr = Forms.Screen.FromHandle(_host.Handle);
+            if (!GetWindowRect(fg, out var r)) return;
+            bool full = r.Left <= scr.Bounds.Left + 2 && r.Top <= scr.Bounds.Top + 2
+                && r.Right >= scr.Bounds.Right - 2 && r.Bottom >= scr.Bounds.Bottom - 2;
+            // Ignore desktop shell window
+            if (full && IsDesktopWindow(fg)) full = false;
+            if (full != _fullscreenHidden)
+            {
+                _fullscreenHidden = full;
+                _host.ForcePassThrough = full;
+                _host.SetVisible(!full);
+            }
+        }
+
+        private static bool IsDesktopWindow(IntPtr h)
+        {
+            var sb = new System.Text.StringBuilder(64);
+            GetClassName(h, sb, sb.Capacity);
+            var cls = sb.ToString();
+            return cls == "Progman" || cls == "WorkerW" || cls == "Shell_TrayWnd";
+        }
+
+        // ---- Global Hotkey ----
+        private void RegisterHideHotkey()
+        {
+            if (_host == null || !_host.IsHandleCreated) return;
+            UnregisterHotKey(_host.Handle, HotkeyId);
+            if (_state.hide_hotkey == "P")
+                RegisterHotKey(_host.Handle, HotkeyId, MOD_CONTROL | MOD_ALT, (uint)'P');
+            else if (_state.hide_hotkey == "H")
+                RegisterHotKey(_host.Handle, HotkeyId, MOD_CONTROL | MOD_ALT, (uint)'H');
+        }
+
+        // ---- Context Menu & Tray ----
+        private void ShowContextMenu()
+        {
+            _openMenu?.Close();
             var menu = new Forms.ContextMenuStrip();
+            FillMenu(menu);
+            var watch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            watch.Tick += (_, __) =>
+            {
+                if (Forms.Control.MouseButtons != Forms.MouseButtons.None && !MenuCovers(menu, Forms.Cursor.Position))
+                    menu.Close();
+            };
+            menu.Opened += (_, __) => watch.Start();
+            menu.Closed += (_, __) => { watch.Stop(); if (_openMenu == menu) _openMenu = null; };
+            _openMenu = menu;
+            menu.Show(Forms.Cursor.Position);
+        }
+
+        private static bool MenuCovers(Forms.ToolStripDropDown menu, Point pt)
+        {
+            if (menu.Visible && menu.Bounds.Contains(pt)) return true;
+            foreach (Forms.ToolStripItem item in menu.Items)
+            {
+                if (item is Forms.ToolStripDropDownItem dd && dd.HasDropDownItems && MenuCovers(dd.DropDown, pt))
+                    return true;
+            }
+            return false;
+        }
+
+        private void FillMenu(Forms.ContextMenuStrip menu)
+        {
+            menu.Items.Clear();
             menu.Items.Add("摸摸头", null, (_, __) => EvalJs("window.EriiAPI.action('pat')"));
             menu.Items.Add("戳一下", null, (_, __) => EvalJs("window.EriiAPI.action('poke')"));
 
@@ -374,95 +549,134 @@ namespace EriiPet
             menu.Items.Add(play);
 
             menu.Items.Add("黄金瞳彩蛋（言灵·审判）", null, (_, __) => EvalJs("window.EriiAPI.action('golden_eyes')"));
-            menu.Items.Add("绘梨衣的小本子（互动日记）", null, (_, __) => OpenNotebook());
+            menu.Items.Add("绘梨衣的小本子…", null, (_, __) => OpenNotebook());
             menu.Items.Add(new Forms.ToolStripSeparator());
 
-            var appear = new Forms.ToolStripMenuItem("外观与特效");
-            foreach (var sc in new[] { 0.7, 0.85, 1.0, 1.2, 1.4 })
+            var sizeMenu = new Forms.ToolStripMenuItem("快速缩放");
+            foreach (var sc in new[] { 0.7, 0.85, 1.0, 1.2, 1.4, 1.6 })
             {
-                var si = new Forms.ToolStripMenuItem($"大小 {(int)(sc * 100)}%") { Checked = Math.Abs(_state.scale - sc) < 0.04 };
+                var si = new Forms.ToolStripMenuItem($"{(int)Math.Round(sc * 100)}%") { Checked = Math.Abs(_state.scale - sc) < 0.04 };
                 var val = sc;
-                si.Click += (_, __) => ResizePet(val);
-                appear.DropDownItems.Add(si);
+                si.Click += (_, __) => ApplySettingsPatch(new Dictionary<string, object> { ["scale"] = val });
+                sizeMenu.DropDownItems.Add(si);
             }
-            appear.DropDownItems.Add(new Forms.ToolStripSeparator());
+            menu.Items.Add(sizeMenu);
 
-            void AddToggle(string label, bool cur, Action<bool> setter)
-            {
-                var ti = new Forms.ToolStripMenuItem(label) { Checked = cur, CheckOnClick = true };
-                ti.Click += (_, __) =>
-                {
-                    setter(ti.Checked);
-                    SaveState();
-                    EvalJs($"window.EriiAPI && window.EriiAPI.updateConfig({_json.Serialize(_state)})");
-                };
-                appear.DropDownItems.Add(ti);
-            }
-
-            AddToggle("樱花飘落特效", _state.sakura, v => _state.sakura = v);
-            AddToggle("柔和樱色光晕", _state.glow, v => _state.glow = v);
-            AddToggle("显示名牌与好感", _state.nameplate, v => _state.nameplate = v);
-            AddToggle("自主玩耍 / 卖萌", _state.auto_idle, v => _state.auto_idle = v);
-            AddToggle("不要睡着", _state.no_sleep, v => _state.no_sleep = v);
-            menu.Items.Add(appear);
-
-            var topItem = new Forms.ToolStripMenuItem("始终置顶") { Checked = _state.always_on_top, CheckOnClick = true };
-            topItem.Click += (_, __) =>
-            {
-                _state.always_on_top = topItem.Checked;
-                Topmost = _state.always_on_top;
-                SaveState();
-            };
-            menu.Items.Add(topItem);
-
-            menu.Items.Add("重置到右下角", null, (_, __) => BringToFrontReset());
+            menu.Items.Add("设置…", null, (_, __) => OpenSettings());
+            menu.Items.Add("重置到右下角", null, (_, __) => Recenter());
             menu.Items.Add(_hidden ? "叫她出来" : "暂时隐藏", null, (_, __) => ToggleHidden());
             menu.Items.Add(new Forms.ToolStripSeparator());
             menu.Items.Add("退出（挥手道别）", null, (_, __) => GracefulQuit());
-
-            return menu;
         }
 
-        private void ResizePet(double scale)
+        private void SetupTray()
         {
-            double oldW = Width, oldH = Height;
-            _state.scale = Math.Max(0.65, Math.Min(1.5, scale));
-            Width = BaseW * _state.scale;
-            Height = BaseH * _state.scale;
-            Left += (oldW - Width) / 2.0;
-            Top += oldH - Height;
-            _state.x = Left;
-            _state.y = Top;
-            SaveState();
-            EvalJs($"window.EriiAPI && window.EriiAPI.setScale({_state.scale})");
+            _tray = new Forms.NotifyIcon { Text = "上杉绘梨衣 · EriiPet", Visible = true };
+            var ico = Path.Combine(_appDir, "icon.ico");
+            try { _tray.Icon = File.Exists(ico) ? new Icon(ico) : SystemIcons.Application; }
+            catch { _tray.Icon = SystemIcons.Application; }
+            var trayMenu = new Forms.ContextMenuStrip();
+            trayMenu.Opening += (_, e) => { FillMenu(trayMenu); e.Cancel = false; };
+            _tray.ContextMenuStrip = trayMenu;
+            _tray.DoubleClick += (_, __) => _ui.BeginInvoke(new Action(Recenter));
         }
 
-        private void BringToFrontReset()
+        // ---- Full Settings Window (CrossPet-grade!) ----
+        private async void OpenSettings()
         {
-            var wa = SystemParameters.WorkArea;
-            _hidden = false;
-            _state.docked = null;
-            Show();
-            Left = wa.Right - Width - 28;
-            Top = wa.Bottom - Height - 16;
-            _state.x = Left;
-            _state.y = Top;
-            SaveState();
-            EvalJs("window.EriiAPI && window.EriiAPI.setDocked(null)");
-            EvalJs("window.EriiAPI && window.EriiAPI.action('happy')");
-        }
-
-        private void ToggleHidden()
-        {
-            _hidden = !_hidden;
-            if (_hidden) Hide();
-            else
+            if (_settingsWin != null)
             {
-                Show();
-                EvalJs("window.EriiAPI && window.EriiAPI.action('happy')");
+                _settingsWin.Activate();
+                RefreshSettings();
+                return;
             }
+            _settingsWin = new Window
+            {
+                Title = "上杉绘梨衣 · 设置",
+                Width = 560,
+                Height = 620,
+                MinWidth = 480,
+                MinHeight = 520,
+                WindowStartupLocation = WindowStartupLocation.CenterScreen
+            };
+            _settingsWv = new WpfWebView2();
+            _settingsWin.Content = _settingsWv;
+            _settingsWin.Closed += (_, __) => { _settingsWin = null; _settingsWv = null; };
+            _settingsWin.Show();
+
+            try
+            {
+                if (_env == null)
+                    _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
+                await _settingsWv.EnsureCoreWebView2Async(_env);
+                var core = _settingsWv.CoreWebView2;
+                core.Settings.AreDevToolsEnabled = false;
+                core.SetVirtualHostNameToFolderMapping("eriipet.local", _webDir, CoreWebView2HostResourceAccessKind.Allow);
+                core.WebMessageReceived += (_, ev) =>
+                {
+                    try
+                    {
+                        var m = _json.Deserialize<Dictionary<string, object>>(ev.WebMessageAsJson);
+                        if (m == null) return;
+                        var kind = m.ContainsKey("type") ? Convert.ToString(m["type"]) : "";
+                        if (kind == "patch" && m.ContainsKey("patch") && m["patch"] is Dictionary<string, object> patch)
+                            _ui.BeginInvoke(new Action(() => ApplySettingsPatch(patch)));
+                        else if (kind == "recenter")
+                            _ui.BeginInvoke(new Action(Recenter));
+                        else if (kind == "open_notebook")
+                            _ui.BeginInvoke(new Action(OpenNotebook));
+                    }
+                    catch { }
+                };
+                core.NavigationCompleted += (_, __) => RefreshSettings();
+                core.Navigate("https://eriipet.local/settings.html");
+            }
+            catch { }
         }
 
+        private void RefreshSettings()
+        {
+            try
+            {
+                if (_settingsWv?.CoreWebView2 != null)
+                    _ = _settingsWv.CoreWebView2.ExecuteScriptAsync($"window.renderSettings && window.renderSettings({_json.Serialize(BuildWebConfig())})");
+            }
+            catch { }
+        }
+
+        private void ApplySettingsPatch(Dictionary<string, object> p)
+        {
+            bool needResize = false;
+            bool needHotkey = false;
+            if (p.TryGetValue("scale", out var vScale)) { _state.scale = Math.Max(0.6, Math.Min(1.6, Convert.ToDouble(vScale))); needResize = true; }
+            if (p.TryGetValue("text_scale", out var vTxt)) _state.text_scale = Math.Max(0.7, Math.Min(1.5, Convert.ToDouble(vTxt)));
+            if (p.TryGetValue("custom_name", out var vName)) _state.custom_name = Convert.ToString(vName) ?? "";
+            if (p.TryGetValue("always_on_top", out var vTop)) { _state.always_on_top = Convert.ToBoolean(vTop); _host.Topmost = _state.always_on_top; }
+            if (p.TryGetValue("sakura", out var vSak)) _state.sakura = Convert.ToBoolean(vSak);
+            if (p.TryGetValue("glow", out var vGlow)) _state.glow = Convert.ToBoolean(vGlow);
+            if (p.TryGetValue("nameplate", out var vNp)) _state.nameplate = Convert.ToBoolean(vNp);
+            if (p.TryGetValue("power_save", out var vPs)) _state.power_save = Convert.ToBoolean(vPs);
+            if (p.TryGetValue("edge_dock", out var vEd)) { _state.edge_dock = Convert.ToBoolean(vEd); if (!_state.edge_dock) Undock(); }
+            if (p.TryGetValue("auto_idle", out var vAi)) _state.auto_idle = Convert.ToBoolean(vAi);
+            if (p.TryGetValue("no_sleep", out var vNs)) _state.no_sleep = Convert.ToBoolean(vNs);
+            if (p.TryGetValue("shake_anger", out var vSa)) _state.shake_anger = Convert.ToBoolean(vSa);
+            if (p.TryGetValue("sit_remind", out var vSr)) _state.sit_remind = Convert.ToBoolean(vSr);
+            if (p.TryGetValue("sit_every", out var vSe)) _state.sit_every = Convert.ToInt32(vSe);
+            if (p.TryGetValue("water_remind", out var vWr)) _state.water_remind = Convert.ToBoolean(vWr);
+            if (p.TryGetValue("water_every", out var vWe)) _state.water_every = Convert.ToInt32(vWe);
+            if (p.TryGetValue("time_greet", out var vTg)) _state.time_greet = Convert.ToBoolean(vTg);
+            if (p.TryGetValue("holiday_greet", out var vHg)) _state.holiday_greet = Convert.ToBoolean(vHg);
+            if (p.TryGetValue("fullscreen_hide", out var vFh)) _state.fullscreen_hide = Convert.ToBoolean(vFh);
+            if (p.TryGetValue("hide_hotkey", out var vHk)) { _state.hide_hotkey = Convert.ToString(vHk) ?? "P"; needHotkey = true; }
+            if (p.TryGetValue("autostart", out var vAs)) SetAutostart(Convert.ToBoolean(vAs));
+
+            SaveState();
+            if (needResize) ResizeHost();
+            if (needHotkey) RegisterHideHotkey();
+            EvalJs($"window.EriiAPI && window.EriiAPI.updateConfig({_json.Serialize(BuildWebConfig())})");
+        }
+
+        // ---- Notebook Window ----
         private async void OpenNotebook()
         {
             if (_notebookWin != null)
@@ -476,24 +690,25 @@ namespace EriiPet
                 Title = "绘梨衣的小本子 · 互动日记",
                 Width = 540,
                 Height = 640,
+                MinWidth = 460,
+                MinHeight = 520,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen
             };
-            _notebookWv = new WebView2();
+            _notebookWv = new WpfWebView2();
             _notebookWin.Content = _notebookWv;
             _notebookWin.Closed += (_, __) => { _notebookWin = null; _notebookWv = null; };
             _notebookWin.Show();
 
             try
             {
-                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
-                await _notebookWv.EnsureCoreWebView2Async(env);
-                _notebookWv.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "eriipet.local",
-                    _webDir,
-                    CoreWebView2HostResourceAccessKind.Allow
-                );
-                _notebookWv.CoreWebView2.NavigationCompleted += (_, __) => RefreshNotebook();
-                _notebookWv.CoreWebView2.Navigate("https://eriipet.local/notebook.html");
+                if (_env == null)
+                    _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
+                await _notebookWv.EnsureCoreWebView2Async(_env);
+                var core = _notebookWv.CoreWebView2;
+                core.Settings.AreDevToolsEnabled = false;
+                core.SetVirtualHostNameToFolderMapping("eriipet.local", _webDir, CoreWebView2HostResourceAccessKind.Allow);
+                core.NavigationCompleted += (_, __) => RefreshNotebook();
+                core.Navigate("https://eriipet.local/notebook.html");
             }
             catch { }
         }
@@ -503,41 +718,44 @@ namespace EriiPet
             try
             {
                 if (_notebookWv?.CoreWebView2 != null)
+                    _ = _notebookWv.CoreWebView2.ExecuteScriptAsync($"window.renderDiary && window.renderDiary({_json.Serialize(_state.stats)})");
+            }
+            catch { }
+        }
+
+        // ---- Autostart Registry ----
+        private static bool IsAutostartEnabled()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AutostartKey, false))
+                    return k?.GetValue(AutostartName) != null;
+            }
+            catch { return false; }
+        }
+
+        private static void SetAutostart(bool on)
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(AutostartKey, true))
                 {
-                    _ = _notebookWv.CoreWebView2.ExecuteScriptAsync(
-                        $"window.renderDiary && window.renderDiary({_json.Serialize(_state.stats)})"
-                    );
+                    if (k == null) return;
+                    if (on)
+                    {
+                        var exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+                        if (!string.IsNullOrEmpty(exe)) k.SetValue(AutostartName, $"\"{exe}\"");
+                    }
+                    else
+                    {
+                        k.DeleteValue(AutostartName, false);
+                    }
                 }
             }
             catch { }
         }
 
-        private void SetupTray()
-        {
-            _tray = new Forms.NotifyIcon
-            {
-                Text = "上杉绘梨衣 · EriiPet",
-                Visible = true
-            };
-            var icoPath = Path.Combine(_appDir, "icon.ico");
-            if (File.Exists(icoPath))
-            {
-                _tray.Icon = new Icon(icoPath);
-            }
-            else
-            {
-                _tray.Icon = SystemIcons.Application;
-            }
-            _tray.DoubleClick += (_, __) => Dispatcher.Invoke(BringToFrontReset);
-            _tray.MouseUp += (_, e) =>
-            {
-                if (e.Button == Forms.MouseButtons.Right)
-                {
-                    Dispatcher.Invoke(() => BuildContextMenu().Show(Forms.Control.MousePosition));
-                }
-            };
-        }
-
+        // ---- Quit & Persistence ----
         private void GracefulQuit()
         {
             EvalJs("window.EriiAPI && window.EriiAPI.farewell()");
@@ -549,12 +767,9 @@ namespace EriiPet
         private void QuitNow()
         {
             SaveState();
-            if (_tray != null)
-            {
-                _tray.Visible = false;
-                _tray.Dispose();
-                _tray = null;
-            }
+            if (_host != null && _host.IsHandleCreated) UnregisterHotKey(_host.Handle, HotkeyId);
+            if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
+            _host?.Close();
             Application.Current?.Shutdown();
         }
 
@@ -572,9 +787,7 @@ namespace EriiPet
             }
             if (st.stats == null) st.stats = new PetStats();
             if (string.IsNullOrEmpty(st.stats.first_met))
-            {
                 st.stats.first_met = DateTime.Now.ToString("yyyy-MM-dd");
-            }
             return st;
         }
 
@@ -587,5 +800,11 @@ namespace EriiPet
             }
             catch { }
         }
+
+        [DllImport("user32.dll")] private static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+        [DllImport("user32.dll")] private static extern bool UnregisterHotKey(IntPtr h, int id);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out DirectHost.RECT r);
+        [DllImport("user32.dll", CharSet = CharSet.Auto)] private static extern int GetClassName(IntPtr h, System.Text.StringBuilder s, int max);
     }
 }

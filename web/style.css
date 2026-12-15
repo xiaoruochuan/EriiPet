@@ -14,6 +14,10 @@ html, body {
   font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
+:root {
+  --text-scale: 1;
+}
+
 #stage {
   position: relative;
   width: 100%;
@@ -22,7 +26,12 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding-bottom: 10px;
+  padding-bottom: 8px;
+  transition: opacity 0.2s ease;
+}
+
+#stage.yield {
+  opacity: 0.28;
 }
 
 #fx-canvas {
@@ -49,7 +58,7 @@ html, body {
     0 5px 16px rgba(92, 32, 28, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
   color: #4a1c1a;
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--text-scale, 1));
   line-height: 1.45;
   text-align: center;
   opacity: 0;
@@ -222,6 +231,16 @@ html, body {
 #pet-body.anim-golden {
   animation: goldenFloat 1.5s ease-in-out infinite alternate;
   filter: drop-shadow(0 0 14px rgba(255, 196, 54, 0.75));
+}
+
+#pet-body.anim-redhot {
+  animation: dizzyWobble 0.22s ease-in-out infinite;
+  filter: drop-shadow(0 0 16px rgba(255, 72, 72, 0.8));
+}
+
+#pet-body.anim-sulk {
+  transform: scaleX(-1);
+  animation: sleepBob 3.6s ease-in-out infinite;
 }
 
 #pet-body.anim-farewell {

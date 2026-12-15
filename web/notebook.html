@@ -8,17 +8,17 @@
     body {
       background: linear-gradient(160deg, #fff5dc 0%, #ffe9b8 100%);
       color: #4b1e1c;
-      font-family: "Noto Sans CJK SC", "PingFang SC", sans-serif;
-      padding: 20px;
+      font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+      padding: 18px;
       min-height: 100vh;
     }
     .book {
-      max-width: 480px;
+      max-width: 500px;
       margin: 0 auto;
       background: #fffdf2;
       border: 3px solid #6b2622;
       border-radius: 16px;
-      padding: 22px 22px 20px;
+      padding: 20px 20px 18px;
       box-shadow: 0 10px 28px rgba(107, 38, 34, 0.18);
       position: relative;
     }
@@ -40,19 +40,34 @@
     .header {
       text-align: center;
       border-bottom: 2px dashed #e2a29d;
-      padding-bottom: 14px;
-      margin-bottom: 16px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
     }
-    .header h1 {
-      font-size: 20px;
-      color: #b82334;
-      letter-spacing: 1px;
+    .header h1 { font-size: 19px; color: #b82334; letter-spacing: 1px; }
+    .header .sub { font-size: 12px; color: #8f5650; margin-top: 3px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 14px;
     }
-    .header .sub {
-      font-size: 12px;
-      color: #8f5650;
-      margin-top: 4px;
+    .tab {
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #e4b2a5;
+      background: #fff7e6;
+      color: #8f4e48;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
     }
+    .tab.active {
+      background: #c92a3e;
+      border-color: #c92a3e;
+      color: #fff;
+    }
+    .pane { display: none; }
+    .pane.active { display: block; }
     .bond-card {
       background: linear-gradient(135deg, #fff1f3 0%, #fff7df 100%);
       border: 1.5px solid #e6a89c;
@@ -64,34 +79,49 @@
       align-items: center;
     }
     .bond-title { font-size: 15px; font-weight: 700; color: #b82334; }
-    .bond-sub { font-size: 12px; color: #7e4b45; margin-top: 2px; }
-    .hearts { font-size: 16px; color: #e23e57; letter-spacing: 2px; }
+    .bond-sub { font-size: 11.5px; color: #7e4b45; margin-top: 2px; }
+    .hearts { font-size: 15px; color: #e23e57; letter-spacing: 1.5px; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 16px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
     }
     .stat {
       background: #fff8e6;
       border: 1.5px solid #ead09b;
       border-radius: 10px;
-      padding: 10px 8px;
+      padding: 9px 6px;
       text-align: center;
     }
-    .stat .num { font-size: 20px; font-weight: 800; color: #b82334; }
-    .stat .lbl { font-size: 11px; color: #7a4b44; margin-top: 2px; }
-    .diary-title {
-      font-size: 13px;
+    .stat .num { font-size: 18px; font-weight: 800; color: #b82334; }
+    .stat .lbl { font-size: 10.5px; color: #7a4b44; margin-top: 2px; }
+    .sec-title {
+      font-size: 12.5px;
       font-weight: 700;
       color: #a62639;
       margin-bottom: 8px;
     }
-    .entries {
+    .badges {
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 7px;
     }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #ffe8ec;
+      border: 1.5px solid #e796a2;
+      color: #a82034;
+    }
+    .badge.locked {
+      background: #f3ece0;
+      border-color: #d6c8b6;
+      color: #9b8a7a;
+    }
+    .entries { display: flex; flex-direction: column; gap: 8px; }
     .entry {
       background: #fffbe8;
       border-left: 4px solid #d43f4f;
@@ -100,17 +130,8 @@
       font-size: 12.5px;
       line-height: 1.55;
     }
-    .entry.locked {
-      opacity: 0.55;
-      border-left-color: #c5b4a0;
-      color: #8a756a;
-    }
-    .entry .date {
-      font-size: 11px;
-      color: #b85b52;
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
+    .entry.locked { opacity: 0.55; border-left-color: #c5b4a0; color: #8a756a; }
+    .entry .date { font-size: 11px; color: #b85b52; font-weight: 700; margin-bottom: 2px; }
     .footer {
       margin-top: 14px;
       text-align: right;
@@ -127,59 +148,104 @@
       <div class="sub" id="first-met">初遇之日：—</div>
     </div>
 
-    <div class="bond-card">
-      <div>
-        <div class="bond-title" id="bond-title">初遇的小怪兽</div>
-        <div class="bond-sub" id="bond-desc">多摸摸头、投喂零食可以提升亲密度哦</div>
+    <div class="tabs">
+      <button class="tab active" data-t="stats">相处记录 & 成就</button>
+      <button class="tab" data-t="diary">绘梨衣的日记</button>
+    </div>
+
+    <div class="pane active" id="p-stats">
+      <div class="bond-card">
+        <div>
+          <div class="bond-title" id="bond-title">初遇的小怪兽</div>
+          <div class="bond-sub" id="bond-desc">多摸摸头、投喂零食、一起玩耍可提升亲密度</div>
+        </div>
+        <div class="hearts" id="bond-hearts">♥♡♡♡♡</div>
       </div>
-      <div class="hearts" id="bond-hearts">♥♡♡♡♡</div>
+
+      <div class="grid">
+        <div class="stat"><div class="num" id="s-pats">0</div><div class="lbl">摸摸头</div></div>
+        <div class="stat"><div class="num" id="s-feeds">0</div><div class="lbl">投喂零食</div></div>
+        <div class="stat"><div class="num" id="s-games">0</div><div class="lbl">一起玩耍</div></div>
+        <div class="stat"><div class="num" id="s-mins">0</div><div class="lbl">陪伴分钟</div></div>
+        <div class="stat"><div class="num" id="s-pokes">0</div><div class="lbl">戳一戳</div></div>
+        <div class="stat"><div class="num" id="s-shakes">0</div><div class="lbl">甩晕次数</div></div>
+        <div class="stat"><div class="num" id="s-forgiven">0</div><div class="lbl">哄好次数</div></div>
+        <div class="stat"><div class="num" id="s-golden">0</div><div class="lbl">黄金瞳</div></div>
+      </div>
+
+      <div class="sec-title">✦ 小成就徽章</div>
+      <div class="badges" id="badges"></div>
     </div>
 
-    <div class="grid">
-      <div class="stat"><div class="num" id="s-pats">0</div><div class="lbl">摸摸头</div></div>
-      <div class="stat"><div class="num" id="s-feeds">0</div><div class="lbl">投喂零食</div></div>
-      <div class="stat"><div class="num" id="s-games">0</div><div class="lbl">一起玩耍</div></div>
-      <div class="stat"><div class="num" id="s-pokes">0</div><div class="lbl">戳一戳</div></div>
-      <div class="stat"><div class="num" id="s-golden">0</div><div class="lbl">黄金瞳彩蛋</div></div>
-      <div class="stat"><div class="num" id="s-mins">0</div><div class="lbl">陪伴分钟</div></div>
+    <div class="pane" id="p-diary">
+      <div class="entries" id="entries"></div>
     </div>
-
-    <div class="diary-title">✎ 绘梨衣偷偷写下的日记</div>
-    <div class="entries" id="entries"></div>
 
     <div class="footer">—— 上杉绘梨衣 · 小黄鸭监制</div>
   </div>
 
   <script>
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((x) => x.classList.remove("active"));
+        document.querySelectorAll(".pane").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        document.getElementById("p-" + b.dataset.t).classList.add("active");
+      });
+    });
+
     const DIARY_PAGES = [
       { req: 0, date: "04.24 · 晴", text: "和Sakura去东京天空树，世界上最暖和的地方在天空树的顶上。" },
       { req: 3, date: "04.25 · 樱花雨", text: "今天也在桌面上陪着你，摸摸头的时候感觉暖呼呼的。绘梨衣の桌面！" },
-      { req: 10, date: "04.26 · 晚风", text: "我们都是小怪兽，有一天会被正义的奥特曼杀死。不过有你在，就不怕啦。" },
-      { req: 22, date: "04.27 · 小黄鸭", text: "把小黄鸭放在头顶上就不会弄丢了，和你一起打Switch很开心。" },
-      { req: 40, date: "∞ · 永远", text: "Sakura最好了。如果世界不喜欢你，那世界就是我的敌人。" }
+      { req: 10, date: "04.26 · Switch", text: "和最喜欢的人一起打Switch，小黄鸭坐在头顶上当裁判，好开心！" },
+      { req: 20, date: "04.27 · 晚风", text: "我们都是小怪兽，有一天会被正义的奥特曼杀死。不过有你在，就不怕啦。" },
+      { req: 35, date: "04.28 · 零食", text: "热乎乎的章鱼烧和草莓大福最好吃了，分你一半，剩下的给小黄鸭闻一闻。" },
+      { req: 55, date: "∞ · 永远", text: "Sakura最好了。如果世界不喜欢你，那世界就是我的敌人。" }
     ];
 
     window.renderDiary = function(s) {
       const pats = s.pats || 0, feeds = s.feeds || 0, games = s.games || 0;
-      const pokes = s.pokes || 0, golden = s.golden_eyes || 0, mins = s.minutes || 0;
+      const pokes = s.pokes || 0, shakes = s.shakes || 0, forgiven = s.forgiven || 0;
+      const golden = s.golden_eyes || 0, mins = s.minutes || 0;
       const score = pats * 2 + feeds * 3 + games * 2 + Math.floor(mins / 5);
 
       document.getElementById("first-met").textContent = "初遇之日：" + (s.first_met || "今天");
       document.getElementById("s-pats").textContent = pats;
       document.getElementById("s-feeds").textContent = feeds;
       document.getElementById("s-games").textContent = games;
-      document.getElementById("s-pokes").textContent = pokes;
-      document.getElementById("s-golden").textContent = golden;
       document.getElementById("s-mins").textContent = mins;
+      document.getElementById("s-pokes").textContent = pokes;
+      document.getElementById("s-shakes").textContent = shakes;
+      document.getElementById("s-forgiven").textContent = forgiven;
+      document.getElementById("s-golden").textContent = golden;
 
       let lvl = 1, title = "初遇的小怪兽";
-      if (score >= 40) { lvl = 5; title = "Sakura最好了"; }
-      else if (score >= 22) { lvl = 4; title = "最喜欢的人"; }
-      else if (score >= 10) { lvl = 3; title = "天空树之约"; }
-      else if (score >= 3) { lvl = 2; title = "熟悉的小伙伴"; }
+      if (score >= 55) { lvl = 5; title = "Sakura最好了"; }
+      else if (score >= 30) { lvl = 4; title = "最喜欢的人"; }
+      else if (score >= 15) { lvl = 3; title = "天空树之约"; }
+      else if (score >= 4) { lvl = 2; title = "熟悉的小伙伴"; }
 
       document.getElementById("bond-title").textContent = title;
       document.getElementById("bond-hearts").textContent = "♥".repeat(lvl) + "♡".repeat(5 - lvl);
+
+      const ach = [
+        ["初次摸头", pats >= 1],
+        ["摸头达人 (10次)", pats >= 10],
+        ["零食投喂官", feeds >= 1],
+        ["章鱼烧大户 (5次)", feeds >= 5],
+        ["Switch战友", games >= 1],
+        ["黄金瞳见证者", golden >= 1],
+        ["哄好小怪兽", forgiven >= 1],
+        ["长久陪伴 (30分钟)", mins >= 30]
+      ];
+      const badgeBox = document.getElementById("badges");
+      badgeBox.innerHTML = "";
+      ach.forEach(([name, ok]) => {
+        const span = document.createElement("span");
+        span.className = "badge" + (ok ? "" : " locked");
+        span.textContent = (ok ? "★ " : "🔒 ") + name;
+        badgeBox.appendChild(span);
+      });
 
       const box = document.getElementById("entries");
       box.innerHTML = "";

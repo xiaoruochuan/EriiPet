@@ -58,19 +58,32 @@ CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) /
 SOCK_PATH = CACHE_DIR / "ipc.sock"
 STATE_PATH = DATA_DIR / "state.json"
 
-BASE_W = 340
-BASE_H = 380
+BASE_W = 320
+BASE_H = 365
 
 DEFAULT_STATE: dict[str, Any] = {
     "x": None,
     "y": None,
     "scale": 1.0,
+    "text_scale": 1.0,
+    "custom_name": "",
     "always_on_top": True,
     "sakura": True,
     "glow": True,
-    "nameplate": True,
+    "nameplate": False,  # Default OFF per user request
+    "power_save": False,
+    "edge_dock": True,
     "auto_idle": True,
     "no_sleep": False,
+    "shake_anger": True,
+    "sit_remind": False,
+    "sit_every": 45,
+    "water_remind": False,
+    "water_every": 60,
+    "time_greet": True,
+    "holiday_greet": True,
+    "fullscreen_hide": True,
+    "hide_hotkey": "P",
     "docked": None,  # None | "left" | "right"
     "stats": {
         "pats": 0,
@@ -78,6 +91,8 @@ DEFAULT_STATE: dict[str, Any] = {
         "feeds": 0,
         "games": 0,
         "golden_eyes": 0,
+        "shakes": 0,
+        "forgiven": 0,
         "minutes": 0,
         "first_met": None,
     },
@@ -153,6 +168,8 @@ class EriiPetApp:
         self.peeking = False
         self.notebook_win: Gtk.Window | None = None
         self.notebook_wv: WebKit2.WebView | None = None
+        self.settings_win: Gtk.Window | None = None
+        self.settings_wv: WebKit2.WebView | None = None
         self._hit_rects: list[tuple[int, int, int, int]] = []
 
         # Drag / shake state
@@ -243,6 +260,7 @@ class EriiPetApp:
         self.win.add(self.wv)
         self.win.set_default_size(self.w, self.h)
         self.win.set_size_request(self.w, self.h)
+        self.wv.set_zoom_level(float(self.state.get("scale", 1.0)))
         self.wv.load_uri((WEB_DIR / "index.html").as_uri())
 
         # Tray icon
@@ -291,16 +309,16 @@ class EriiPetApp:
             self.win.move(self.x, self.y)
 
     def _resize(self, scale: float) -> None:
-        scale = max(0.65, min(1.5, scale))
+        scale = max(0.6, min(1.6, float(scale)))
         old_w, old_h = self.w, self.h
         self.state["scale"] = scale
         self.w = int(round(BASE_W * scale))
         self.h = int(round(BASE_H * scale))
-        # Keep bottom-center anchored
         self.x += (old_w - self.w) // 2
         self.y += old_h - self.h
         self.win.set_size_request(self.w, self.h)
         self.win.resize(self.w, self.h)
+        self.wv.set_zoom_level(scale)
         self._move_to(self.x, self.y)
         self.js(f"window.EriiAPI && window.EriiAPI.setScale({scale})")
         save_state(self.state)
@@ -425,15 +443,15 @@ class EriiPetApp:
             # Detect rapid horizontal shaking
             step = dx - self._last_dx
             self._last_dx = dx
-            if abs(step) > 12:
+            if abs(step) > 12 and self.state.get("shake_anger", True):
                 cur_dir = 1 if step > 0 else -1
                 if self._swing_dir != 0 and cur_dir != self._swing_dir:
                     now = time.monotonic()
-                    self._swings = [t for t in self._swings if now - t < 0.75]
+                    self._swings = [t for t in self._swings if now - t < 0.9]
                     self._swings.append(now)
-                    if len(self._swings) >= 4 and not self._shook:
+                    if len(self._swings) >= 2 and not self._shook:
                         self._shook = True
-                        self.js("window.EriiAPI && window.EriiAPI.action('shake')")
+                        self.js("window.EriiAPI && window.EriiAPI.shaken()")
                 self._swing_dir = cur_dir
             return True
         return False
@@ -450,12 +468,13 @@ class EriiPetApp:
         # Edge docking check
         wx, wy, ww, wh = get_work_area()
         dock = None
-        if self.x <= wx + 18:
-            dock = "left"
-            self._move_to(wx - int(self.w * 0.36), max(wy, min(wy + wh - self.h, self.y)))
-        elif self.x + self.w >= wx + ww - 18:
-            dock = "right"
-            self._move_to(wx + ww - int(self.w * 0.64), max(wy, min(wy + wh - self.h, self.y)))
+        if self.state.get("edge_dock", True) and not self._shook:
+            if self.x <= wx + 18:
+                dock = "left"
+                self._move_to(wx - int(self.w * 0.36), max(wy, min(wy + wh - self.h, self.y)))
+            elif self.x + self.w >= wx + ww - 18:
+                dock = "right"
+                self._move_to(wx + ww - int(self.w * 0.64), max(wy, min(wy + wh - self.h, self.y)))
         self.state["docked"] = dock
         self.state["x"] = self.x
         self.state["y"] = self.y
@@ -538,34 +557,22 @@ class EriiPetApp:
         menu.append(play_item)
 
         add_item("黄金瞳彩蛋（言灵·审判）", lambda: self.js("window.EriiAPI.action('golden_eyes')"))
-        add_item("绘梨衣的小本子（互动日记）", self.open_notebook)
+        add_item("绘梨衣的小本子…", self.open_notebook)
 
         menu.append(Gtk.SeparatorMenuItem())
 
-        # Appearance submenu
-        app_item = Gtk.MenuItem(label="外观与特效")
-        app_menu = Gtk.Menu()
-        for sc in (0.7, 0.85, 1.0, 1.2, 1.4):
-            si = Gtk.CheckMenuItem(label=f"大小 {int(sc * 100)}%")
+        # Quick zoom submenu
+        zoom_item = Gtk.MenuItem(label="快速缩放")
+        zoom_menu = Gtk.Menu()
+        for sc in (0.7, 0.85, 1.0, 1.2, 1.4, 1.6):
+            si = Gtk.CheckMenuItem(label=f"{int(round(sc * 100))}%")
             si.set_active(abs(self.state["scale"] - sc) < 0.04)
             si.connect("toggled", lambda w, val=sc: w.get_active() and self._resize(val))
-            app_menu.append(si)
-        app_menu.append(Gtk.SeparatorMenuItem())
-        for key, lbl in (
-            ("sakura", "樱花飘落特效"),
-            ("glow", "柔和樱色光晕"),
-            ("nameplate", "显示名牌与好感"),
-            ("auto_idle", "自主玩耍 / 卖萌"),
-            ("no_sleep", "不要睡着"),
-        ):
-            ck = Gtk.CheckMenuItem(label=lbl)
-            ck.set_active(bool(self.state.get(key)))
-            ck.connect("toggled", lambda w, k=key: self._toggle_setting(k, w.get_active()))
-            app_menu.append(ck)
-        app_item.set_submenu(app_menu)
-        menu.append(app_item)
+            zoom_menu.append(si)
+        zoom_item.set_submenu(zoom_menu)
+        menu.append(zoom_item)
 
-        add_check("始终置顶", bool(self.state.get("always_on_top", True)), self._set_always_on_top)
+        add_item("设置…", self.open_settings)
         add_item("重置到右下角", self.bring_to_front)
         add_item("暂时隐藏" if not self.hidden else "叫她出来", self.toggle_hidden)
 
@@ -612,6 +619,76 @@ class EriiPetApp:
             self.win.show_all()
             self._move_to(self.x, self.y)
             self.js("window.EriiAPI && window.EriiAPI.action('happy')")
+
+    def open_settings(self) -> None:
+        if self.settings_win is not None:
+            self.settings_win.present()
+            self._refresh_settings()
+            return
+        win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        win.set_title("上杉绘梨衣 · 设置")
+        win.set_default_size(560, 620)
+        win.set_position(Gtk.WindowPosition.CENTER)
+
+        ucm = WebKit2.UserContentManager()
+        ucm.register_script_message_handler("erii_settings")
+        ucm.connect("script-message-received::erii_settings", self._on_settings_msg)
+        wv = WebKit2.WebView(web_context=self.web_ctx, user_content_manager=ucm)
+        s = wv.get_settings()
+        s.set_allow_file_access_from_file_urls(True)
+        s.set_allow_universal_access_from_file_urls(True)
+        wv.connect("load-changed", lambda _w, ev: ev == WebKit2.LoadEvent.FINISHED and self._refresh_settings())
+        wv.load_uri((WEB_DIR / "settings.html").as_uri())
+
+        win.add(wv)
+        win.connect("destroy", lambda _w: (setattr(self, "settings_win", None), setattr(self, "settings_wv", None)))
+        win.show_all()
+        self.settings_win = win
+        self.settings_wv = wv
+
+    def _refresh_settings(self) -> None:
+        if self.settings_wv is not None:
+            cfg = dict(self.state)
+            cfg["autostart"] = (Path.home() / ".config" / "autostart" / "eriipet.desktop").exists()
+            self.settings_wv.evaluate_javascript(
+                f"window.renderSettings && window.renderSettings({json.dumps(cfg, ensure_ascii=False)})",
+                -1, None, None, None, None,
+            )
+
+    def _on_settings_msg(self, _ucm: WebKit2.UserContentManager, js_result: WebKit2.JavascriptResult) -> None:
+        try:
+            msg = json.loads(js_result.get_js_value().to_json(0) or "{}")
+        except Exception:
+            return
+        kind = msg.get("type")
+        if kind == "recenter":
+            self.bring_to_front()
+        elif kind == "open_notebook":
+            self.open_notebook()
+        elif kind == "patch" and isinstance(msg.get("patch"), dict):
+            p = msg["patch"]
+            if "scale" in p:
+                self._resize(float(p["scale"]))
+            if "always_on_top" in p:
+                self._set_always_on_top(bool(p["always_on_top"]))
+            if "autostart" in p:
+                autostart_file = Path.home() / ".config" / "autostart" / "eriipet.desktop"
+                if p["autostart"]:
+                    autostart_file.parent.mkdir(parents=True, exist_ok=True)
+                    autostart_file.write_text(
+                        f"[Desktop Entry]\nType=Application\nName=EriiPet\nExec=python3 {APP_DIR / 'main.py'}\nTerminal=false\n",
+                        encoding="utf-8",
+                    )
+                elif autostart_file.exists():
+                    autostart_file.unlink()
+            for k, v in p.items():
+                if k not in ("scale", "always_on_top", "autostart"):
+                    self.state[k] = v
+            if not self.state.get("edge_dock", True) and self.state.get("docked"):
+                self.state["docked"] = None
+                self.js("window.EriiAPI && window.EriiAPI.setDocked(null)")
+            save_state(self.state)
+            self.js(f"window.EriiAPI && window.EriiAPI.updateConfig({json.dumps(self.state, ensure_ascii=False)})")
 
     # ---- Diary Notebook Window ----
 

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>上杉绘梨衣 · 设置</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #fff8ee;
+      --panel: #ffffff;
+      --line: #eed9c8;
+      --ink: #47201e;
+      --muted: #8b605b;
+      --accent: #c92a3e;
+      --accent-soft: #fff0f2;
+      --gold: #d99b26;
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+      font-size: 13.5px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px 10px;
+      background: linear-gradient(135deg, #fff3e6 0%, #ffe9ed 100%);
+      border-bottom: 1.5px solid var(--line);
+    }
+    .topbar img {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #fff;
+      border: 1.5px solid #e7b5a8;
+      object-fit: contain;
+    }
+    .topbar h1 { font-size: 16px; color: var(--accent); }
+    .topbar .sub { font-size: 11.5px; color: var(--muted); }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px 0;
+      background: #fff4e8;
+      border-bottom: 1.5px solid var(--line);
+    }
+    .tab {
+      padding: 7px 14px;
+      border-radius: 9px 9px 0 0;
+      border: 1.5px solid transparent;
+      border-bottom: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .tab.active {
+      background: var(--panel);
+      color: var(--accent);
+      border-color: var(--line);
+      position: relative;
+      top: 1.5px;
+    }
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px 22px;
+      background: var(--panel);
+    }
+    .pane { display: none; flex-direction: column; gap: 12px; }
+    .pane.active { display: flex; }
+    .card {
+      background: #fffcf7;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .row .meta { flex: 1; }
+    .row .title { font-weight: 600; font-size: 13.5px; }
+    .row .desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .slider-wrap { display: flex; align-items: center; gap: 10px; min-width: 195px; }
+    input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    .val { min-width: 44px; text-align: right; font-weight: 700; color: var(--accent); font-size: 12.5px; }
+    input[type="text"], select {
+      border: 1.5px solid var(--line);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 13px;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 23px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .track {
+      position: absolute;
+      inset: 0;
+      background: #dcc8be;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .track::after {
+      content: "";
+      position: absolute;
+      width: 17px;
+      height: 17px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .switch input:checked + .track { background: var(--accent); }
+    .switch input:checked + .track::after { transform: translateX(19px); }
+    .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 1.5px solid #e2b4a8;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #ffe1e6; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <img src="sprites/idle.webp" alt="Erii" />
+    <div>
+      <h1>上杉绘梨衣 · EriiPet 设置</h1>
+      <div class="sub">独立桌面互动桌宠 · 所有修改实时生效</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="appearance">外观</button>
+    <button class="tab" data-tab="behavior">互动与行为</button>
+    <button class="tab" data-tab="reminders">提醒与节日</button>
+    <button class="tab" data-tab="general">通用</button>
+  </div>
+
+  <div class="content">
+    <!-- Tab 1: Appearance -->
+    <div class="pane active" id="pane-appearance">
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">桌宠大小</div>
+            <div class="desc">自由缩放绘梨衣的大小（60% – 160%）</div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="f-scale" min="60" max="160" step="5" value="100" />
+            <span class="val" id="v-scale">100%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">气泡文字大小</div>
+            <div class="desc">独立调节小本子气泡的文字缩放（70% – 150%）</div>
+          </div>
+          <div class="slider-wrap">
+            <input type="range" id="f-text-scale" min="70" max="150" step="5" value="100" />
+            <span class="val" id="v-text-scale">100%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">自定义昵称</div>
+            <div class="desc">留空默认显示「上杉绘梨衣」</div>
+          </div>
+          <input type="text" id="f-name" placeholder="上杉绘梨衣" style="width: 150px;" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">显示下方名牌</div>
+            <div class="desc">默认关闭；开启后在脚下显示御守风格名牌与好感度</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-nameplate" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">柔和樱色光晕</div>
+            <div class="desc">在绘梨衣身后显示淡淡的暖樱光环</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-glow" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">樱花飘落特效</div>
+            <div class="desc">桌面周围缓缓飘落樱花花瓣</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-sakura" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">省电模式</div>
+            <div class="desc">降低粒子刷新并减少闲置时的常驻特效，更适合笔记本电池</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-power-save" /><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Behavior -->
+    <div class="pane" id="pane-behavior">
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">屏幕边缘贴边</div>
+            <div class="desc">拖到屏幕左/右边缘松手自动缩边，鼠标靠近时探头偷看</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-edge-dock" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">自主玩耍 / 卖萌</div>
+            <div class="desc">闲着时自己打 Switch、抱小黄鸭、吃章鱼烧、看樱花、写小本子</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-auto-idle" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">不睡觉</div>
+            <div class="desc">开启后即使长时间不互动也不会抱着小黄鸭睡着</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-no-sleep" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">甩动红温互动</div>
+            <div class="desc">按住快速左右甩她会依次晕眩 → 鼓脸 → 红温冒蒸汽 → 赌气（摸摸头哄好）</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-shake-anger" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">始终在最上层</div>
+            <div class="desc">关闭后变为普通窗口层级，不再盖在其他软件前面</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-always-on-top" /><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Reminders -->
+    <div class="pane" id="pane-reminders">
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">久坐提醒</div>
+            <div class="desc">到点提醒你站起来活动一下（夜间 23:00–07:00 免打扰）</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-sit-remind" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta"><div class="title">久坐提醒间隔</div></div>
+          <select id="f-sit-every">
+            <option value="30">每 30 分钟</option>
+            <option value="45">每 45 分钟</option>
+            <option value="60">每 60 分钟</option>
+            <option value="90">每 90 分钟</option>
+            <option value="120">每 120 分钟</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">喝水提醒</div>
+            <div class="desc">到点举小本子提醒你喝口水（夜间 23:00–07:00 免打扰）</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-water-remind" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta"><div class="title">喝水提醒间隔</div></div>
+          <select id="f-water-every">
+            <option value="30">每 30 分钟</option>
+            <option value="45">每 45 分钟</option>
+            <option value="60">每 60 分钟</option>
+            <option value="90">每 90 分钟</option>
+            <option value="120">每 120 分钟</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">按时段打招呼</div>
+            <div class="desc">清晨、上午、中午、下午、晚上、深夜专属问候</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-time-greet" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">节日与纪念日彩蛋</div>
+            <div class="desc">元旦、春节、端午、中秋、万圣节、圣诞节与 4月24日天空树纪念日</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-holiday-greet" /><span class="track"></span></label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 4: General -->
+    <div class="pane" id="pane-general">
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">开机自动启动</div>
+            <div class="desc">登录桌面后自动唤醒绘梨衣</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-autostart" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">全屏自动隐藏</div>
+            <div class="desc">全屏看视频或玩游戏时自动藏起来不遮挡画面</div>
+          </div>
+          <label class="switch"><input type="checkbox" id="f-fullscreen-hide" /><span class="track"></span></label>
+        </div>
+        <div class="row">
+          <div class="meta">
+            <div class="title">全局隐藏 / 显示快捷键</div>
+            <div class="desc">Windows 下按一次隐藏、再按一次叫出来</div>
+          </div>
+          <select id="f-hide-hotkey">
+            <option value="P">Ctrl + Alt + P</option>
+            <option value="H">Ctrl + Alt + H</option>
+            <option value="off">关闭快捷键</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="btns">
+          <button class="btn" id="btn-recenter">重置位置到右下角</button>
+          <button class="btn" id="btn-notebook">打开绘梨衣的小本子</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function post(obj) {
+      try {
+        if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.erii_settings) {
+          window.webkit.messageHandlers.erii_settings.postMessage(obj);
+        } else if (window.chrome && window.chrome.webview) {
+          window.chrome.webview.postMessage(obj);
+        }
+      } catch (_) {}
+    }
+
+    function sendPatch(patch) {
+      post({ type: "patch", patch });
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("pane-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    const el = (id) => document.getElementById(id);
+
+    el("f-scale").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      el("v-scale").textContent = v + "%";
+      sendPatch({ scale: v / 100 });
+    });
+    el("f-text-scale").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      el("v-text-scale").textContent = v + "%";
+      sendPatch({ text_scale: v / 100 });
+    });
+    el("f-name").addEventListener("change", (e) => sendPatch({ custom_name: e.target.value.trim() }));
+
+    [
+      ["f-nameplate", "nameplate"],
+      ["f-glow", "glow"],
+      ["f-sakura", "sakura"],
+      ["f-power-save", "power_save"],
+      ["f-edge-dock", "edge_dock"],
+      ["f-auto-idle", "auto_idle"],
+      ["f-no-sleep", "no_sleep"],
+      ["f-shake-anger", "shake_anger"],
+      ["f-always-on-top", "always_on_top"],
+      ["f-sit-remind", "sit_remind"],
+      ["f-water-remind", "water_remind"],
+      ["f-time-greet", "time_greet"],
+      ["f-holiday-greet", "holiday_greet"],
+      ["f-autostart", "autostart"],
+      ["f-fullscreen-hide", "fullscreen_hide"]
+    ].forEach(([id, key]) => {
+      el(id).addEventListener("change", (e) => sendPatch({ [key]: e.target.checked }));
+    });
+
+    el("f-sit-every").addEventListener("change", (e) => sendPatch({ sit_every: Number(e.target.value) }));
+    el("f-water-every").addEventListener("change", (e) => sendPatch({ water_every: Number(e.target.value) }));
+    el("f-hide-hotkey").addEventListener("change", (e) => sendPatch({ hide_hotkey: e.target.value }));
+    el("btn-recenter").addEventListener("click", () => post({ type: "recenter" }));
+    el("btn-notebook").addEventListener("click", () => post({ type: "open_notebook" }));
+
+    window.renderSettings = function (cfg) {
+      if (!cfg) return;
+      const sc = Math.round((cfg.scale || 1) * 100);
+      el("f-scale").value = sc;
+      el("v-scale").textContent = sc + "%";
+      const tsc = Math.round((cfg.text_scale || 1) * 100);
+      el("f-text-scale").value = tsc;
+      el("v-text-scale").textContent = tsc + "%";
+      el("f-name").value = cfg.custom_name || "";
+      el("f-nameplate").checked = !!cfg.nameplate;
+      el("f-glow").checked = cfg.glow !== false;
+      el("f-sakura").checked = cfg.sakura !== false;
+      el("f-power-save").checked = !!cfg.power_save;
+      el("f-edge-dock").checked = cfg.edge_dock !== false;
+      el("f-auto-idle").checked = cfg.auto_idle !== false;
+      el("f-no-sleep").checked = !!cfg.no_sleep;
+      el("f-shake-anger").checked = cfg.shake_anger !== false;
+      el("f-always-on-top").checked = cfg.always_on_top !== false;
+      el("f-sit-remind").checked = !!cfg.sit_remind;
+      el("f-sit-every").value = String(cfg.sit_every || 45);
+      el("f-water-remind").checked = !!cfg.water_remind;
+      el("f-water-every").value = String(cfg.water_every || 60);
+      el("f-time-greet").checked = cfg.time_greet !== false;
+      el("f-holiday-greet").checked = cfg.holiday_greet !== false;
+      el("f-autostart").checked = !!cfg.autostart;
+      el("f-fullscreen-hide").checked = cfg.fullscreen_hide !== false;
+      el("f-hide-hotkey").value = cfg.hide_hotkey || "P";
+    };
+  </script>
+</body>
+</html>
