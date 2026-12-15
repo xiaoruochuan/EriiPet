@@ -13,6 +13,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using Forms = System.Windows.Forms;
 using WpfWebView2 = Microsoft.Web.WebView2.Wpf.WebView2;
+using DrawingPoint = System.Drawing.Point;
+using DrawingSize = System.Drawing.Size;
 
 namespace EriiPet
 {
@@ -378,7 +380,7 @@ namespace EriiPet
                 _dockPeeking = false;
                 int nx = side == "left" ? wa.Left - (int)(_host.Width * 0.38) : wa.Right - (int)(_host.Width * 0.62);
                 int ny = Math.Max(wa.Top, Math.Min(wa.Bottom - _host.Height, _host.Top));
-                _host.Location = new Point(nx, ny);
+                _host.Location = new DrawingPoint(nx, ny);
                 _state.x = nx;
                 _state.y = ny;
                 SaveState();
@@ -399,7 +401,7 @@ namespace EriiPet
                 nx = over ? wa.Left - (int)(_host.Width * 0.12) : wa.Left - (int)(_host.Width * 0.38);
             else
                 nx = over ? wa.Right - (int)(_host.Width * 0.88) : wa.Right - (int)(_host.Width * 0.62);
-            _host.Location = new Point(nx, _host.Top);
+            _host.Location = new DrawingPoint(nx, _host.Top);
             EvalJs($"window.EriiAPI && window.EriiAPI.setPeek({(over ? "true" : "false")})");
         }
 
@@ -414,9 +416,9 @@ namespace EriiPet
             int nh = (int)Math.Round(BaseH * _zoom);
             if (_host.Left > -5000)
             {
-                _host.Location = new Point(_host.Left + (oldW - nw) / 2, _host.Top + (oldH - nh));
+                _host.Location = new DrawingPoint(_host.Left + (oldW - nw) / 2, _host.Top + (oldH - nh));
             }
-            _host.Size = new Size(nw, nh);
+            _host.Size = new DrawingSize(nw, nh);
             if (_host.Web != null) _host.Web.ZoomFactor = _state.scale;
             _lastHitJson = null;
         }
@@ -426,11 +428,11 @@ namespace EriiPet
             var wa = Forms.Screen.PrimaryScreen.WorkingArea;
             if (_state.x.HasValue && _state.y.HasValue)
             {
-                _host.Location = new Point(_state.x.Value, _state.y.Value);
+                _host.Location = new DrawingPoint(_state.x.Value, _state.y.Value);
             }
             else
             {
-                _host.Location = new Point(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
+                _host.Location = new DrawingPoint(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
             }
         }
 
@@ -443,7 +445,7 @@ namespace EriiPet
             var wa = Forms.Screen.PrimaryScreen.WorkingArea;
             _host.ForcePassThrough = false;
             _host.SetVisible(true);
-            _host.Location = new Point(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
+            _host.Location = new DrawingPoint(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
             _state.x = _host.Left;
             _state.y = _host.Top;
             SaveState();
@@ -516,7 +518,7 @@ namespace EriiPet
             menu.Show(Forms.Cursor.Position);
         }
 
-        private static bool MenuCovers(Forms.ToolStripDropDown menu, Point pt)
+        private static bool MenuCovers(Forms.ToolStripDropDown menu, DrawingPoint pt)
         {
             if (menu.Visible && menu.Bounds.Contains(pt)) return true;
             foreach (Forms.ToolStripItem item in menu.Items)
