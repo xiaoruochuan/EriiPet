@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>绘梨衣的小本子</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: linear-gradient(160deg, #fff5dc 0%, #ffe9b8 100%);
+      color: #4b1e1c;
+      font-family: "Noto Sans CJK SC", "PingFang SC", sans-serif;
+      padding: 20px;
+      min-height: 100vh;
+    }
+    .book {
+      max-width: 480px;
+      margin: 0 auto;
+      background: #fffdf2;
+      border: 3px solid #6b2622;
+      border-radius: 16px;
+      padding: 22px 22px 20px;
+      box-shadow: 0 10px 28px rgba(107, 38, 34, 0.18);
+      position: relative;
+    }
+    .book::before {
+      content: "";
+      position: absolute;
+      top: -10px;
+      left: 28px;
+      right: 28px;
+      height: 16px;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0px, transparent 12px,
+        #7a3728 12px, #7a3728 17px,
+        #f5cd70 17px, #f5cd70 20px,
+        transparent 20px, transparent 32px
+      );
+    }
+    .header {
+      text-align: center;
+      border-bottom: 2px dashed #e2a29d;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+    }
+    .header h1 {
+      font-size: 20px;
+      color: #b82334;
+      letter-spacing: 1px;
+    }
+    .header .sub {
+      font-size: 12px;
+      color: #8f5650;
+      margin-top: 4px;
+    }
+    .bond-card {
+      background: linear-gradient(135deg, #fff1f3 0%, #fff7df 100%);
+      border: 1.5px solid #e6a89c;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .bond-title { font-size: 15px; font-weight: 700; color: #b82334; }
+    .bond-sub { font-size: 12px; color: #7e4b45; margin-top: 2px; }
+    .hearts { font-size: 16px; color: #e23e57; letter-spacing: 2px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .stat {
+      background: #fff8e6;
+      border: 1.5px solid #ead09b;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat .num { font-size: 20px; font-weight: 800; color: #b82334; }
+    .stat .lbl { font-size: 11px; color: #7a4b44; margin-top: 2px; }
+    .diary-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #a62639;
+      margin-bottom: 8px;
+    }
+    .entries {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .entry {
+      background: #fffbe8;
+      border-left: 4px solid #d43f4f;
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .entry.locked {
+      opacity: 0.55;
+      border-left-color: #c5b4a0;
+      color: #8a756a;
+    }
+    .entry .date {
+      font-size: 11px;
+      color: #b85b52;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .footer {
+      margin-top: 14px;
+      text-align: right;
+      font-size: 11.5px;
+      color: #a8544c;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div class="book">
+    <div class="header">
+      <h1>❀ 绘梨衣の小本子 ❀</h1>
+      <div class="sub" id="first-met">初遇之日：—</div>
+    </div>
+
+    <div class="bond-card">
+      <div>
+        <div class="bond-title" id="bond-title">初遇的小怪兽</div>
+        <div class="bond-sub" id="bond-desc">多摸摸头、投喂零食可以提升亲密度哦</div>
+      </div>
+      <div class="hearts" id="bond-hearts">♥♡♡♡♡</div>
+    </div>
+
+    <div class="grid">
+      <div class="stat"><div class="num" id="s-pats">0</div><div class="lbl">摸摸头</div></div>
+      <div class="stat"><div class="num" id="s-feeds">0</div><div class="lbl">投喂零食</div></div>
+      <div class="stat"><div class="num" id="s-games">0</div><div class="lbl">一起玩耍</div></div>
+      <div class="stat"><div class="num" id="s-pokes">0</div><div class="lbl">戳一戳</div></div>
+      <div class="stat"><div class="num" id="s-golden">0</div><div class="lbl">黄金瞳彩蛋</div></div>
+      <div class="stat"><div class="num" id="s-mins">0</div><div class="lbl">陪伴分钟</div></div>
+    </div>
+
+    <div class="diary-title">✎ 绘梨衣偷偷写下的日记</div>
+    <div class="entries" id="entries"></div>
+
+    <div class="footer">—— 上杉绘梨衣 · 小黄鸭监制</div>
+  </div>
+
+  <script>
+    const DIARY_PAGES = [
+      { req: 0, date: "04.24 · 晴", text: "和Sakura去东京天空树，世界上最暖和的地方在天空树的顶上。" },
+      { req: 3, date: "04.25 · 樱花雨", text: "今天也在桌面上陪着你，摸摸头的时候感觉暖呼呼的。绘梨衣の桌面！" },
+      { req: 10, date: "04.26 · 晚风", text: "我们都是小怪兽，有一天会被正义的奥特曼杀死。不过有你在，就不怕啦。" },
+      { req: 22, date: "04.27 · 小黄鸭", text: "把小黄鸭放在头顶上就不会弄丢了，和你一起打Switch很开心。" },
+      { req: 40, date: "∞ · 永远", text: "Sakura最好了。如果世界不喜欢你，那世界就是我的敌人。" }
+    ];
+
+    window.renderDiary = function(s) {
+      const pats = s.pats || 0, feeds = s.feeds || 0, games = s.games || 0;
+      const pokes = s.pokes || 0, golden = s.golden_eyes || 0, mins = s.minutes || 0;
+      const score = pats * 2 + feeds * 3 + games * 2 + Math.floor(mins / 5);
+
+      document.getElementById("first-met").textContent = "初遇之日：" + (s.first_met || "今天");
+      document.getElementById("s-pats").textContent = pats;
+      document.getElementById("s-feeds").textContent = feeds;
+      document.getElementById("s-games").textContent = games;
+      document.getElementById("s-pokes").textContent = pokes;
+      document.getElementById("s-golden").textContent = golden;
+      document.getElementById("s-mins").textContent = mins;
+
+      let lvl = 1, title = "初遇的小怪兽";
+      if (score >= 40) { lvl = 5; title = "Sakura最好了"; }
+      else if (score >= 22) { lvl = 4; title = "最喜欢的人"; }
+      else if (score >= 10) { lvl = 3; title = "天空树之约"; }
+      else if (score >= 3) { lvl = 2; title = "熟悉的小伙伴"; }
+
+      document.getElementById("bond-title").textContent = title;
+      document.getElementById("bond-hearts").textContent = "♥".repeat(lvl) + "♡".repeat(5 - lvl);
+
+      const box = document.getElementById("entries");
+      box.innerHTML = "";
+      DIARY_PAGES.forEach(p => {
+        const div = document.createElement("div");
+        const unlocked = score >= p.req;
+        div.className = "entry" + (unlocked ? "" : " locked");
+        div.innerHTML = `<div class="date">${p.date}</div><div>${unlocked ? p.text : `（亲密积分达到 ${p.req} 解锁，当前 ${score}）`}</div>`;
+        box.appendChild(div);
+      });
+    };
+  </script>
+</body>
+</html>

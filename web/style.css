@@ -1,0 +1,333 @@
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+#stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+}
+
+#fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* ---- Erii's Yellow Spiral Sketchbook Speech Bubble ---- */
+#bubble {
+  position: relative;
+  z-index: 25;
+  max-width: 88%;
+  min-width: 148px;
+  margin-bottom: 6px;
+  padding: 12px 14px 10px;
+  background: linear-gradient(180deg, #fff8d6 0%, #ffefad 100%);
+  border: 2.5px solid #5c2a24;
+  border-radius: 12px 12px 14px 14px;
+  box-shadow:
+    0 5px 16px rgba(92, 32, 28, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  color: #4a1c1a;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+  pointer-events: none;
+}
+
+#bubble.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+/* Spiral binding rings on top of sketchbook */
+#bubble::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 16px;
+  right: 16px;
+  height: 11px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 8px,
+    #8c4a38 8px,
+    #8c4a38 11px,
+    #f7d27a 11px,
+    #f7d27a 13px,
+    transparent 13px,
+    transparent 20px
+  );
+  border-radius: 4px;
+}
+
+/* Sketchbook bottom pointer */
+#bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 12px;
+  height: 12px;
+  background: #ffefad;
+  border-right: 2.5px solid #5c2a24;
+  border-bottom: 2.5px solid #5c2a24;
+}
+
+#bubble-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #c72c3b;
+  letter-spacing: 0.6px;
+  margin-bottom: 2px;
+  border-bottom: 1.5px dashed rgba(199, 44, 59, 0.45);
+  padding: 0 4px 1px;
+}
+
+#bubble-text {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+#bubble.golden {
+  background: linear-gradient(180deg, #2b1218 0%, #461722 100%);
+  border-color: #f6c453;
+  color: #ffe699;
+  box-shadow: 0 0 20px rgba(246, 196, 83, 0.55);
+}
+
+#bubble.golden::after {
+  background: #461722;
+  border-color: #f6c453;
+}
+
+#bubble.golden #bubble-tag {
+  color: #ffd35c;
+  border-bottom-color: rgba(255, 211, 92, 0.5);
+}
+
+/* ---- Character Stage ---- */
+#pet-wrap {
+  position: relative;
+  width: 230px;
+  height: 230px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  z-index: 15;
+  transform-origin: center bottom;
+  transition: transform 0.28s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+#pet-wrap:active {
+  cursor: grabbing;
+}
+
+#glow {
+  position: absolute;
+  width: 196px;
+  height: 196px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 196, 208, 0.42) 0%,
+    rgba(255, 224, 178, 0.18) 52%,
+    rgba(255, 196, 208, 0) 74%
+  );
+  pointer-events: none;
+  z-index: 1;
+  transition: opacity 0.35s ease, background 0.35s ease;
+}
+
+#glow.off {
+  opacity: 0;
+}
+
+#glow.golden {
+  background: radial-gradient(
+    circle,
+    rgba(255, 208, 70, 0.62) 0%,
+    rgba(218, 44, 67, 0.32) 55%,
+    rgba(255, 208, 70, 0) 76%
+  );
+  animation: goldenPulse 1.1s ease-in-out infinite alternate;
+}
+
+#pet-body {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-origin: center 88%;
+  animation: idleBreathe 3.2s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(74, 24, 24, 0.22));
+}
+
+#pet-body img,
+#pet-body svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* Pose animations */
+#pet-body.anim-pat {
+  animation: patSquish 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+#pet-body.anim-happy {
+  animation: happyHop 0.72s ease-in-out infinite;
+}
+
+#pet-body.anim-shake {
+  animation: dizzyWobble 0.45s ease-in-out 4;
+}
+
+#pet-body.anim-sleep {
+  animation: sleepBob 4.2s ease-in-out infinite;
+}
+
+#pet-body.anim-golden {
+  animation: goldenFloat 1.5s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 14px rgba(255, 196, 54, 0.75));
+}
+
+#pet-body.anim-farewell {
+  animation: farewellWave 0.85s ease-in-out forwards;
+}
+
+/* Edge docking tilt */
+#pet-wrap.dock-left {
+  transform: rotate(14deg) translateX(8px);
+}
+
+#pet-wrap.dock-right {
+  transform: rotate(-14deg) translateX(-8px);
+}
+
+#pet-wrap.dock-left.peek {
+  transform: rotate(4deg) translateX(4px);
+}
+
+#pet-wrap.dock-right.peek {
+  transform: rotate(-4deg) translateX(-4px);
+}
+
+/* ---- Ornate Omamori Nameplate ---- */
+#nameplate {
+  position: relative;
+  z-index: 20;
+  margin-top: 2px;
+  padding: 3px 13px 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(168, 28, 46, 0.94) 0%, rgba(118, 18, 34, 0.94) 100%);
+  border: 1.6px solid #f4cf7a;
+  box-shadow:
+    0 3px 10px rgba(72, 14, 22, 0.35),
+    inset 0 1px 0 rgba(255, 240, 200, 0.38);
+  color: #fff8ea;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: opacity 0.25s ease, transform 0.2s ease;
+}
+
+#nameplate:hover {
+  transform: translateY(-1px);
+}
+
+#nameplate.off {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.np-sakura {
+  color: #ffc7d4;
+  font-size: 11px;
+}
+
+.np-heart {
+  color: #ffd36b;
+  font-size: 10.5px;
+}
+
+@keyframes idleBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-3px) scale(1.012, 0.992); }
+}
+
+@keyframes patSquish {
+  0% { transform: scale(1, 1); }
+  30% { transform: scale(1.09, 0.89) translateY(5px); }
+  65% { transform: scale(0.96, 1.05) translateY(-4px); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes happyHop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-8px) rotate(-2.5deg); }
+  75% { transform: translateY(-6px) rotate(2.5deg); }
+}
+
+@keyframes dizzyWobble {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-9deg) translateX(-4px); }
+  75% { transform: rotate(9deg) translateX(4px); }
+}
+
+@keyframes sleepBob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(3px) scale(1.02, 0.975); }
+}
+
+@keyframes goldenPulse {
+  from { transform: scale(0.96); opacity: 0.85; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes goldenFloat {
+  from { transform: translateY(0); }
+  to { transform: translateY(-7px); }
+}
+
+@keyframes farewellWave {
+  0% { transform: rotate(0deg) scale(1); opacity: 1; }
+  40% { transform: rotate(8deg) scale(1.04); opacity: 1; }
+  100% { transform: translateY(14px) scale(0.88); opacity: 0; }
+}

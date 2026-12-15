@@ -1,0 +1,61 @@
+name: Build & Release EriiPet (Linux + Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build single-file Linux package
+        run: bash linux/build_run.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EriiPet-Linux
+          path: dist/EriiPet-Linux.run
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Windows WPF + WebView2 package
+        shell: pwsh
+        run: ./windows/build_win.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EriiPet-Windows
+          path: dist/EriiPet-Windows.zip
+
+  release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          name: "EriiPet 上杉绘梨衣桌宠 (Linux + Windows)"
+          body: |
+            ## 上杉绘梨衣独立桌宠 · EriiPet
+            不绑定任何网站、软件或 AI 模型的纯桌面互动桌宠，支持 **Windows 10/11** 与 **Linux**。
+
+            ### 下载说明
+            - **Windows**：下载 `EriiPet-Windows.zip`，解压后直接双击 `EriiPet.exe` 运行（使用系统自带 .NET 4.8 与 WebView2，无需安装运行库）。
+            - **Linux**：下载 `EriiPet-Linux.run`，执行 `chmod +x EriiPet-Linux.run && ./EriiPet-Linux.run` 即可运行。
+          files: |
+            release-assets/EriiPet-Linux.run
+            release-assets/EriiPet-Windows.zip

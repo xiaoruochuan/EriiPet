@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+windows/bin/
+windows/obj/
+dist/EriiPet-Windows/
+.DS_Store
