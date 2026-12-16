@@ -48,6 +48,23 @@
   let isFarewell = false;
   let dockedSide = null;
   let dockPeek = false;
+  let dockHoverTimer = null;
+
+  // Reliable DOM-level hover-peek when docked (works on Ubuntu GNOME, Wayland, X11, and Windows!)
+  petBody.addEventListener("mouseenter", () => {
+    if (!dockedSide) return;
+    clearTimeout(dockHoverTimer);
+    dockHoverTimer = setTimeout(() => {
+      if (dockedSide) window.EriiAPI.setPeek(true);
+    }, 110);
+  });
+  petBody.addEventListener("mouseleave", () => {
+    if (!dockedSide) return;
+    clearTimeout(dockHoverTimer);
+    dockHoverTimer = setTimeout(() => {
+      if (dockedSide) window.EriiAPI.setPeek(false);
+    }, 260);
+  });
 
   // CrossPet-style 4-stage shake-anger state: 0=calm, 1=dizzy, 2=puffed, 3=redhot, 4=sulking
   let angerLevel = 0;
@@ -432,8 +449,8 @@
     if (dockedSide) {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const stripW = Math.round(w * (dockPeek ? 0.62 : 0.44));
-      const stripH = 250;
+      const stripW = Math.round(w * (dockPeek ? 0.56 : 0.42));
+      const stripH = 204;
       const y = Math.max(0, h - stripH);
       const x = dockedSide === "right" ? Math.max(0, w - stripW) : 0;
       return [{ x, y, w: stripW, h: stripH }];
@@ -761,7 +778,12 @@
       }
       isSleeping = false;
       glow.classList.remove("golden");
-      renderPose(foodId === "milk" ? "drink" : "eating");
+      const foodPose =
+        foodId === "milk" ? "drink" :
+        foodId === "daifuku" ? "daifuku" :
+        foodId === "cotton_candy" ? "cotton_candy" :
+        "eating";
+      renderPose(foodPose);
       setAnim("anim-happy");
       burst("heart", 5);
       burst("sparkle", 6);
@@ -771,10 +793,12 @@
 
     farewell() {
       isFarewell = true;
-      renderPose("happy");
+      dockedSide = null;
+      stage.classList.remove("dock-left", "dock-right", "peek");
+      renderPose("bye");
       setAnim("anim-farewell");
-      burst("sakura", 10);
-      say("拜拜~ 下次见哦，Sakura！", "绘梨衣挥挥手", 1200);
+      burst("sakura", 12);
+      say("拜拜~ 下次见哦，Sakura！", "绘梨衣挥挥手", 1400);
     }
   };
 

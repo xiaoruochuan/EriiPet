@@ -559,7 +559,6 @@ namespace EriiPet
             feed.DropDownItems.Add("章鱼烧", null, (_, __) => EvalJs("window.EriiAPI.feed('takoyaki')"));
             feed.DropDownItems.Add("草莓大福", null, (_, __) => EvalJs("window.EriiAPI.feed('daifuku')"));
             feed.DropDownItems.Add("热牛奶", null, (_, __) => EvalJs("window.EriiAPI.feed('milk')"));
-            feed.DropDownItems.Add("樱花棉花糖", null, (_, __) => EvalJs("window.EriiAPI.feed('cotton_candy')"));
             menu.Items.Add(feed);
 
             var play = new Forms.ToolStripMenuItem("陪绘梨衣玩");
@@ -781,7 +780,7 @@ namespace EriiPet
         private void GracefulQuit()
         {
             EvalJs("window.EriiAPI && window.EriiAPI.farewell()");
-            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1350) };
             t.Tick += (_, __) => { t.Stop(); QuitNow(); };
             t.Start();
         }

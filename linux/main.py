@@ -387,6 +387,11 @@ class EriiPetApp:
             ptr = seat.get_pointer() if seat else None
             if ptr is not None:
                 _scr, px, py = ptr.get_position()
+                # Sync live window position from WM (handles GNOME clamping)
+                try:
+                    self.x, self.y = self.win.get_position()
+                except Exception:
+                    pass
                 over = (self.x <= px <= self.x + self.w) and (self.y <= py <= self.y + self.h)
                 gdk_win = self.win.get_window()
                 mod = 0
@@ -550,7 +555,6 @@ class EriiPetApp:
             ("takoyaki", "章鱼烧"),
             ("daifuku", "草莓大福"),
             ("milk", "热牛奶"),
-            ("cotton_candy", "樱花棉花糖"),
         ):
             fi = Gtk.MenuItem(label=food_label)
             fi.connect("activate", lambda _w, fid=food_id: self.js(f"window.EriiAPI.feed('{fid}')"))
@@ -813,7 +817,7 @@ class EriiPetApp:
 
     def graceful_quit(self) -> None:
         self.js("window.EriiAPI && window.EriiAPI.farewell()")
-        GLib.timeout_add(900, self.quit_now)
+        GLib.timeout_add(1350, self.quit_now)
 
     def quit_now(self) -> bool:
         self._ipc_stop.set()
