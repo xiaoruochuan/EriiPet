@@ -166,6 +166,8 @@ class EriiPetApp:
         self.hidden = False
         self.yielding = False
         self.peeking = False
+        self._dock_enter_at: float | None = None
+        self._dock_leave_at: float | None = None
         self.notebook_win: Gtk.Window | None = None
         self.notebook_wv: WebKit2.WebView | None = None
         self.settings_win: Gtk.Window | None = None
@@ -272,7 +274,7 @@ class EriiPetApp:
         self._start_ipc()
 
         # Timers
-        GLib.timeout_add(150, self._poll_modifier_yield)
+        GLib.timeout_add(90, self._poll_modifier_and_dock)
         GLib.timeout_add_seconds(60, self._tick_minute)
 
         self.win.connect("destroy", self._on_destroy)
@@ -376,7 +378,7 @@ class EriiPetApp:
             region.union(cairo.RectangleInt(x, y, w, h))
         self.win.input_shape_combine_region(region)
 
-    def _poll_modifier_yield(self) -> bool:
+    def _poll_modifier_and_dock(self) -> bool:
         if self.hidden:
             return True
         try:
@@ -395,6 +397,35 @@ class EriiPetApp:
                     self.yielding = want_yield
                     self.win.set_opacity(0.28 if want_yield else 1.0)
                     self._apply_input_region()
+
+                # CrossPet-style debounced dock hover (150ms enter / 300ms leave, NEVER moves OS window!)
+                dock = self.state.get("docked")
+                if dock and self._down_root is None:
+                    strip_w = self.w * (0.65 if self.peeking else 0.48)
+                    in_strip_y = (self.y + self.h - 260 * self.state.get("scale", 1.0)) <= py <= (self.y + self.h)
+                    if dock == "right":
+                        inside = in_strip_y and ((self.x + self.w - strip_w) <= px <= (self.x + self.w + 4))
+                    else:
+                        inside = in_strip_y and ((self.x - 4) <= px <= (self.x + strip_w))
+                    now = time.monotonic()
+                    if inside:
+                        self._dock_leave_at = None
+                        if not self.peeking:
+                            if self._dock_enter_at is None:
+                                self._dock_enter_at = now
+                            elif now - self._dock_enter_at > 0.15:
+                                self._dock_enter_at = None
+                                self.peeking = True
+                                self.js("window.EriiAPI && window.EriiAPI.setPeek(true)")
+                    else:
+                        self._dock_enter_at = None
+                        if self.peeking:
+                            if self._dock_leave_at is None:
+                                self._dock_leave_at = now
+                            elif now - self._dock_leave_at > 0.30:
+                                self._dock_leave_at = None
+                                self.peeking = False
+                                self.js("window.EriiAPI && window.EriiAPI.setPeek(false)")
         except Exception:
             pass
         return True
@@ -465,16 +496,21 @@ class EriiPetApp:
         if not was_dragged:
             self.js("window.EriiAPI && window.EriiAPI.action('pat')")
             return True
-        # Edge docking check
+        # Edge docking check (CrossPet dock_side formula; window sits FLUSH on edge so GNOME never clamps!)
         wx, wy, ww, wh = get_work_area()
         dock = None
         if self.state.get("edge_dock", True) and not self._shook:
-            if self.x <= wx + 18:
+            mid_x = self.x + self.w / 2.0
+            reach = self.w * 0.42
+            if mid_x - wx < reach:
                 dock = "left"
-                self._move_to(wx - int(self.w * 0.36), max(wy, min(wy + wh - self.h, self.y)))
-            elif self.x + self.w >= wx + ww - 18:
+                self._move_to(wx, max(wy, min(wy + wh - self.h, self.y)))
+            elif (wx + ww) - mid_x < reach:
                 dock = "right"
-                self._move_to(wx + ww - int(self.w * 0.64), max(wy, min(wy + wh - self.h, self.y)))
+                self._move_to(wx + ww - self.w, max(wy, min(wy + wh - self.h, self.y)))
+        self.peeking = False
+        self._dock_enter_at = None
+        self._dock_leave_at = None
         self.state["docked"] = dock
         self.state["x"] = self.x
         self.state["y"] = self.y
@@ -483,27 +519,9 @@ class EriiPetApp:
         return True
 
     def _on_enter(self, _w: Gtk.Widget, _ev: Gdk.EventCrossing) -> bool:
-        dock = self.state.get("docked")
-        if dock and not self.peeking:
-            self.peeking = True
-            wx, _wy, ww, _wh = get_work_area()
-            if dock == "left":
-                self._move_to(wx - int(self.w * 0.10), self.y)
-            elif dock == "right":
-                self._move_to(wx + ww - int(self.w * 0.90), self.y)
-            self.js("window.EriiAPI && window.EriiAPI.setPeek(true)")
         return False
 
     def _on_leave(self, _w: Gtk.Widget, _ev: Gdk.EventCrossing) -> bool:
-        dock = self.state.get("docked")
-        if dock and self.peeking and self._down_root is None:
-            self.peeking = False
-            wx, _wy, ww, _wh = get_work_area()
-            if dock == "left":
-                self._move_to(wx - int(self.w * 0.36), self.y)
-            elif dock == "right":
-                self._move_to(wx + ww - int(self.w * 0.64), self.y)
-            self.js("window.EriiAPI && window.EriiAPI.setPeek(false)")
         return False
 
     # ---- Context Menu ----

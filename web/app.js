@@ -46,6 +46,8 @@
   let lastInteraction = Date.now();
   let isSleeping = false;
   let isFarewell = false;
+  let dockedSide = null;
+  let dockPeek = false;
 
   // CrossPet-style 4-stage shake-anger state: 0=calm, 1=dizzy, 2=puffed, 3=redhot, 4=sulking
   let angerLevel = 0;
@@ -427,6 +429,15 @@
 
   // ---- Hit Region Sync ----
   function computeHitRects() {
+    if (dockedSide) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const stripW = Math.round(w * (dockPeek ? 0.62 : 0.44));
+      const stripH = 250;
+      const y = Math.max(0, h - stripH);
+      const x = dockedSide === "right" ? Math.max(0, w - stripW) : 0;
+      return [{ x, y, w: stripW, h: stripH }];
+    }
     const rects = [];
     const addEl = (el, pad = 4) => {
       if (!el) return;
@@ -452,7 +463,7 @@
 
   // ---- Natural Blinking, Autonomous Idle & Break Reminders ----
   setInterval(() => {
-    if (currentPose === "idle" && !isSleeping && !isFarewell && angerLevel === 0) {
+    if (currentPose === "idle" && !isSleeping && !isFarewell && angerLevel === 0 && !dockedSide) {
       renderPose("blink");
       setTimeout(() => {
         if (currentPose === "blink") renderPose("idle");
@@ -461,7 +472,7 @@
   }, 4200);
 
   setInterval(() => {
-    if (isFarewell) return;
+    if (isFarewell || dockedSide) return;
     const now = Date.now();
     const hour = new Date().getHours();
     const quietNight = hour >= 23 || hour < 7;
@@ -546,16 +557,37 @@
     },
 
     setDocked(side) {
-      petWrap.classList.remove("dock-left", "dock-right", "peek");
-      if (side === "left") petWrap.classList.add("dock-left");
-      else if (side === "right") petWrap.classList.add("dock-right");
-      setTimeout(reportHitRects, 120);
+      dockedSide = side || null;
+      dockPeek = false;
+      stage.classList.remove("dock-left", "dock-right", "peek");
+      if (dockedSide === "left") {
+        stage.classList.add("dock-left");
+        bubble.classList.remove("show");
+        setAnim("");
+        renderPose("edge_left");
+      } else if (dockedSide === "right") {
+        stage.classList.add("dock-right");
+        bubble.classList.remove("show");
+        setAnim("");
+        renderPose("edge_right");
+      } else {
+        setAnim("");
+        renderPose("idle");
+      }
+      setTimeout(reportHitRects, 80);
     },
 
     setPeek(on) {
-      petWrap.classList.toggle("peek", !!on);
-      if (on) say("绘梨衣在偷偷看你哦~", "绘梨衣の小本子", 2600);
-      setTimeout(reportHitRects, 120);
+      const want = !!on;
+      if (!dockedSide || want === dockPeek) return;
+      dockPeek = want;
+      stage.classList.toggle("peek", want);
+      if (dockedSide === "left") {
+        renderPose(want ? "edge_left_peek" : "edge_left");
+      } else if (dockedSide === "right") {
+        renderPose(want ? "edge_right_peek" : "edge_right");
+      }
+      setTimeout(reportHitRects, 80);
     },
 
     // CrossPet-style 4-stage shake-anger progression!

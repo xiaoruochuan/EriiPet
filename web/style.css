@@ -247,21 +247,52 @@ html, body {
   animation: farewellWave 0.85s ease-in-out forwards;
 }
 
-/* Edge docking tilt */
-#pet-wrap.dock-left {
-  transform: rotate(14deg) translateX(8px);
+/* CrossPet-style flush edge-docking (window sits flush on edge, sprite clings flush to border) */
+#stage.dock-left,
+#stage.dock-right {
+  padding-bottom: 0;
 }
 
-#pet-wrap.dock-right {
-  transform: rotate(-14deg) translateX(-8px);
+#stage.dock-left #glow,
+#stage.dock-right #glow,
+#stage.dock-left #nameplate,
+#stage.dock-right #nameplate {
+  display: none !important;
 }
 
-#pet-wrap.dock-left.peek {
-  transform: rotate(4deg) translateX(4px);
+#stage.dock-left #pet-wrap,
+#stage.dock-right #pet-wrap {
+  width: 100%;
+  height: 250px;
+  justify-content: flex-end;
 }
 
-#pet-wrap.dock-right.peek {
-  transform: rotate(-4deg) translateX(-4px);
+#stage.dock-left #pet-wrap {
+  justify-content: flex-start;
+}
+
+#stage.dock-left #pet-body,
+#stage.dock-right #pet-body {
+  width: 250px;
+  height: 250px;
+  animation: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+#stage.dock-left #pet-body img {
+  object-position: left bottom;
+}
+
+#stage.dock-right #pet-body img {
+  object-position: right bottom;
+}
+
+#stage.dock-left.peek #pet-body {
+  transform: translateX(4px);
+}
+
+#stage.dock-right.peek #pet-body {
+  transform: translateX(-4px);
 }
 
 /* ---- Ornate Omamori Nameplate ---- */

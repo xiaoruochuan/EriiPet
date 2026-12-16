@@ -13,7 +13,11 @@
     shy_cry: "sprites/shy_cry.webp",
     sleeping: "sprites/sleeping.webp",
     golden_eyes: "sprites/golden_eyes.webp",
-    sakura: "sprites/happy.webp"
+    sakura: "sprites/happy.webp",
+    edge_left: "sprites/edge_left.webp",
+    edge_right: "sprites/edge_right.webp",
+    edge_left_peek: "sprites/edge_left_peek.webp",
+    edge_right_peek: "sprites/edge_right_peek.webp"
   };
 
   // Preload into browser cache

@@ -110,6 +110,8 @@ namespace EriiPet
         private bool _hidden;
         private bool _fullscreenHidden;
         private bool _dockPeeking;
+        private DateTime? _dockEnterAt;
+        private DateTime? _dockLeaveAt;
         private string _lastHitJson;
         private double _zoom = 1.0;
 
@@ -369,7 +371,7 @@ namespace EriiPet
                 (left ? Math.Abs(o.Right - scr.Bounds.Left) < 4 : Math.Abs(o.Left - scr.Bounds.Right) < 4));
 
             int mid = _host.Left + _host.Width / 2;
-            double reach = _host.Width * 0.32;
+            double reach = _host.Width * 0.42;
             string side = null;
             if (mid - wa.Left < reach && !HasNeighbor(true)) side = "left";
             else if (wa.Right - mid < reach && !HasNeighbor(false)) side = "right";
@@ -378,7 +380,10 @@ namespace EriiPet
             {
                 _state.docked = side;
                 _dockPeeking = false;
-                int nx = side == "left" ? wa.Left - (int)(_host.Width * 0.38) : wa.Right - (int)(_host.Width * 0.62);
+                _dockEnterAt = null;
+                _dockLeaveAt = null;
+                // Window sits FLUSH against screen edge; half-body edge sprite clings flush to border
+                int nx = side == "left" ? wa.Left : wa.Right - _host.Width;
                 int ny = Math.Max(wa.Top, Math.Min(wa.Bottom - _host.Height, _host.Top));
                 _host.Location = new DrawingPoint(nx, ny);
                 _state.x = nx;
@@ -392,17 +397,32 @@ namespace EriiPet
         {
             if (string.IsNullOrEmpty(_state.docked) || !_host.IsHandleCreated || _hidden) return;
             if ((Forms.Control.MouseButtons & Forms.MouseButtons.Left) != 0) return;
-            bool over = _host.MouseOverHit;
-            if (over == _dockPeeking) return;
-            _dockPeeking = over;
-            var wa = Forms.Screen.FromHandle(_host.Handle).WorkingArea;
-            int nx;
-            if (_state.docked == "left")
-                nx = over ? wa.Left - (int)(_host.Width * 0.12) : wa.Left - (int)(_host.Width * 0.38);
+            bool inside = _host.MouseOverHit;
+            var now = DateTime.UtcNow;
+            if (inside)
+            {
+                _dockLeaveAt = null;
+                if (_dockPeeking) return;
+                if (!_dockEnterAt.HasValue) _dockEnterAt = now;
+                else if ((now - _dockEnterAt.Value).TotalMilliseconds > 150)
+                {
+                    _dockEnterAt = null;
+                    _dockPeeking = true;
+                    EvalJs("window.EriiAPI && window.EriiAPI.setPeek(true)");
+                }
+            }
             else
-                nx = over ? wa.Right - (int)(_host.Width * 0.88) : wa.Right - (int)(_host.Width * 0.62);
-            _host.Location = new DrawingPoint(nx, _host.Top);
-            EvalJs($"window.EriiAPI && window.EriiAPI.setPeek({(over ? "true" : "false")})");
+            {
+                _dockEnterAt = null;
+                if (!_dockPeeking) return;
+                if (!_dockLeaveAt.HasValue) _dockLeaveAt = now;
+                else if ((now - _dockLeaveAt.Value).TotalMilliseconds > 300)
+                {
+                    _dockLeaveAt = null;
+                    _dockPeeking = false;
+                    EvalJs("window.EriiAPI && window.EriiAPI.setPeek(false)");
+                }
+            }
         }
 
         // ---- Resize & Position ----
