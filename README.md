@@ -1,54 +1,110 @@
-# EriiPet · 上杉绘梨衣桌宠（Linux + Windows）
+# EriiPet · 上杉绘梨衣桌宠
 
-<p align="center">
-  <img src="web/sprites/idle.webp" width="240" alt="上杉绘梨衣 Q 版桌宠" />
-</p>
+![EriiPet 上杉绘梨衣 Q 版桌面宠物](docs/images/cover.webp)
 
-一只独立运行的**上杉绘梨衣（《龙族》）** Q 版桌面宠物，支持 **Linux** 与 **Windows 10/11**。**不绑定任何网站、软件或 AI 模型**，纯粹在桌面上陪伴与互动。
+[![最新版本](https://img.shields.io/github/v/release/xiaoruochuan/EriiPet?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&color=c92a3e)](https://github.com/xiaoruochuan/EriiPet/releases/latest)
+![Windows 10+](https://img.shields.io/badge/Windows-10%2B%20(x64%20%2F%20ARM64)-lightgrey)
+![Linux](https://img.shields.io/badge/Linux-Ubuntu%20%2F%20Arch%20%2F%20Fedora-lightgrey)
+[![MIT License](https://img.shields.io/badge/%E4%BB%A3%E7%A0%81-MIT-blue)](LICENSE)
 
-## 特色与互动
-- **10 套高清透明 Q 版立绘**：红白华丽改良巫女服、金色扇形流苏与小金铃铛、红白条纹蝴蝶结、头顶标志性小黄鸭，默认手拿红蓝 Switch 游戏机，包含自然眨眼、打 Switch、摸摸头开心、举黄色螺旋小本子、抱小黄鸭、吃章鱼烧、委屈 `>_<`、抱小黄鸭睡觉、**黄金瞳（言灵·审判）彩蛋**。
-- **丰富的桌面互动**：
-  - **单击**：摸摸头，飘爱心并提升亲密度
-  - **双击**：举起黄色小本子写下经典台词（*“Sakura最好了。”*、*“04.24，和Sakura去东京天空树…”* 等）
-  - **左键拖动**：自由换位并记住位置；拖到屏幕左右边缘自动**贴边**，鼠标靠近时**探头偷看**
-  - **快速左右甩**：甩晕并委屈抗议，摸摸头哄好
-  - **按住 `Ctrl` 或 `Alt`**：变半透明并临时点击穿透
-  - **右键菜单 / 托盘图标**：投喂零食（章鱼烧 / 草莓大福 / 热牛奶 / 樱花棉花糖）、陪她玩、黄金瞳彩蛋（或连戳 5 下触发）、**绘梨衣的小本子**互动日记、60fps 樱花飘落特效、大小调节（70%–140%）、始终置顶、不睡觉开关等。
+一只浮在桌面角落的小怪兽——**《龙族》上杉绘梨衣 Q 版独立桌面宠物**，支持 **Windows 10/11** 与 **Linux**。**不绑定任何网站、软件或 AI 模型**，只负责带着头顶的小黄鸭、手里的 Switch 和软绵绵的轻松熊，安静又温柔地在桌面上陪着你。
+
+> 非官方同人开源项目，架构参考并致敬 MIT 协议开源项目 [CrossPet](https://github.com/lokicorvus/crosspet)，仅供个人桌面学习与娱乐使用。
+
+---
+
+## 她会做什么
+
+![绘梨衣 12 套互动姿态与小本子台词展示](docs/images/actions.webp)
+
+- **二头身 Q 版华丽立绘**：融合经典红白改良巫女服、金色扇形流苏与小金铃铛发饰、红白条纹蝴蝶结、头顶标志性小黄鸭与星星玫瑰眼；默认手拿红蓝 **Switch** 待机，包含自然眨眼、呼吸晃动与 60fps 樱花飘落粒子特效。
+- **举小本子说话**：双击她或在菜单点击「举小本子写字」，她会举起写着 **`Sakura 大好き♡`** 的黄色螺旋小本子，展示《龙族》经典台词与温柔日常（*“04.24，和Sakura去东京天空树，世界上最暖和的地方在天空树的顶上。”*、*“我们都是小怪兽，总有一天会被正义的奥特曼杀死。”*……）。
+- **投喂与玩耍**：支持投喂**章鱼烧**、**草莓大福**、**热牛奶**（每种食物都有专属立绘），也可以陪她打 Switch、抱大号小黄鸭、看樱花雨，或看她自己闲着伸懒腰、打游戏、抱着小黄鸭睡着。
+- **4 阶段甩动红温 & 黄金瞳彩蛋**：按住她快速左右甩，她会依次**甩晕 → 鼓脸不耐烦 → 黄金瞳红温冒蒸汽 → 背身赌气**，赌气后需要单击摸摸头才能哄好；连续戳她 5 下或从菜单也能直接触发**「言灵·审判」黄金瞳彩蛋**。
+- **绘梨衣的小本子（互动日记）**：记录你们初遇之日、亲密度等级、摸头/投喂/玩耍/甩晕/哄好/黄金瞳与陪伴时长，解锁 8 枚小成就徽章与绘梨衣偷偷写下的秘密日记。
+- **贴心日常陪伴**：可选开启**久坐提醒**（伸懒腰立绘）与**喝水提醒**（小黄鸭热牛奶立绘，夜间 23:00–07:00 自动免打扰），还有按时段打招呼、节日祝福与 **4 月 24 日天空树纪念日**彩蛋。
+
+---
+
+## 挂边互动与道别效果
+
+![贴边缩起、鼠标靠近抱轻松熊探头、挥手道别退出](docs/images/edge_and_bye.webp)
+
+- **贴边缩起**：把她拖到屏幕左边缘或右边缘松手，她会收起光晕与气泡，双手扒着屏幕边框露出半张笑脸，安静待在边上不挡你干活。
+- **鼠标靠近探头**：鼠标移到她身上时，她会一边扶着边框、一边**抱着软绵绵的轻松熊探出身子来看你**；贴边状态下单击她还能直接摸摸头、飘爱心。
+- **温柔挥手道别**：从右键菜单点击「退出（挥手道别）」时，她会高举宽宽的红白振袖，伴着飘落的樱花向你挥手再见。
+
+---
+
+## 和她互动
+
+| 操作 | 效果 |
+|---|---|
+| **单击** | 摸摸头（飘爱心、涨亲密度；赌气时单击是在哄她；贴边时同样支持摸头） |
+| **双击** | 举起写着 `Sakura 大好き♡` 的黄色小本子给你看一句悄悄话 |
+| **左键拖动** | 自由换位置（自动记忆）；拖到屏幕左/右边缘松手自动**贴边**，拖离边缘解除贴边 |
+| **按住快速左右甩** | 甩晕 → 鼓脸 → 黄金瞳红温冒蒸汽 → 背身赌气（摸摸头哄好） |
+| **按住 `Ctrl`** | 鼠标悬停在她身上时变半透明并**临时点击穿透**，直接操作后面的窗口 |
+| **全局快捷键（Windows）** | 按 **`Ctrl + Alt + P`** 暂时隐藏 / 叫出来（可在设置中改为 `Ctrl + Alt + H` 或关闭） |
+| **右键菜单 / 托盘图标** | 摸摸头、戳一下、投喂零食（章鱼烧/草莓大福/热牛奶）、陪她玩、黄金瞳彩蛋、**绘梨衣的小本子**、快速缩放（70%–160%）、**设置…**、重置位置、退出 |
+
+---
 
 ## 快速开始
 
-### Windows 10 / 11
-1. 前往本仓库 **Releases** 页面下载 `EriiPet-Windows.zip`。
-2. 解压后直接双击 `EriiPet.exe` 运行（基于系统自带 .NET Framework 4.8 + WebView2，无需安装额外运行库，同时支持 x64 与 ARM64）。
-
-或自行从源码编译（需 .NET SDK）：
-```powershell
-./windows/build_win.ps1
-```
+### Windows 10 / 11（零基础小白友好，推荐使用）
+1. 前往 [**Releases 最新版本**](https://github.com/xiaoruochuan/EriiPet/releases/latest) 下载 **`EriiPet-Windows.zip`**。
+2. **右键压缩包 →「全部解压缩」** 到一个你平时不会误删的文件夹（例如 `D:\EriiPet`）。
+3. 打开解压后的文件夹，直接双击 **`EriiPet.exe`**，绘梨衣就会出现在屏幕右下角！
+   - 基于 Windows 10/11 系统自带的 `.NET Framework 4.8 + WebView2`（同时支持 x64 与 ARM64），**不用装 Python，也不用装任何运行库**。
+   - **快捷打开方式**：双击文件夹里的 **`创建桌面快捷方式.bat`**，会自动在你的**桌面**和**开始菜单**生成带绘梨衣头像的「上杉绘梨衣桌宠」图标，以后直接双击桌面图标就能打开（也可以把图标固定到任务栏）。
+   - **开机自动启动**：在桌宠身上**右键 →「设置…」→「通用」→ 打开「开机自动启动」开关**即可，下次开机绘梨衣就会自动出来陪你（想取消时关掉同一个开关就行）。
 
 ### Linux（Ubuntu / Debian / Arch / Fedora）
-直接下载本仓库 `dist/EriiPet-Linux.run` 或 **Releases** 中的 `EriiPet-Linux.run`：
-```bash
-chmod +x EriiPet-Linux.run
-./EriiPet-Linux.run
-```
-常用控制命令：
-```bash
-./EriiPet-Linux.run --toggle          # 隐藏 / 显示
-./EriiPet-Linux.run --bring-to-front  # 重置到右下角
-./EriiPet-Linux.run --quit            # 挥手道别并退出
-```
-Linux 依赖（Ubuntu/Debian）：
-```bash
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-gtklayershell-0.1 gir1.2-ayatanaappindicator3-0.1
-```
+1. 前往 [**Releases 最新版本**](https://github.com/xiaoruochuan/EriiPet/releases/latest) 下载单文件可执行包 **`EriiPet-Linux.run`**（或直接使用本仓库 `dist/EriiPet-Linux.run`）。
+2. 首次运行前确保已安装 GTK3 + WebKit2GTK 运行依赖（Ubuntu / Debian 示例）：
+   ```bash
+   sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-gtklayershell-0.1 gir1.2-ayatanaappindicator3-0.1
+   ```
+3. 赋予可执行权限并启动：
+   ```bash
+   chmod +x EriiPet-Linux.run
+   ./EriiPet-Linux.run
+   ```
+4. **快捷打开方式（加入系统应用菜单）**：
+   运行一次安装快捷方式命令，之后就能直接在系统应用菜单/启动器里搜「**上杉绘梨衣桌宠**」点图标打开，不用再敲终端命令：
+   ```bash
+   ./EriiPet-Linux.run --install
+   ```
+5. **开机自动启动**：
+   在桌宠身上**右键 →「设置…」→「通用」→ 打开「开机自动启动」开关**即可（会自动写入 `~/.config/autostart/eriipet.desktop`）。
+
+   其他命令行控制：`--toggle`（隐藏/显示）、`--bring-to-front`（重置回右下角）、`--quit`（挥手退出）、`--status`（查看状态）。已自动适配 **Ubuntu GNOME Wayland**、Hyprland、Sway 与 X11。
+
+---
+
+## 四分页「设置…」窗口
+
+右键桌宠 → **「设置…」**，所有修改实时生效：
+- **外观**：桌宠大小滑块（**60%–160%**）、气泡文字大小独立缩放（**70%–150%**）、自定义昵称、底部名牌开关（默认关闭）、樱色光晕、樱花飘落特效、**省电模式**。
+- **互动与行为**：屏幕贴边开关、自主玩耍卖萌、不睡觉开关、甩动红温开关、始终置顶开关。
+- **提醒与节日**：久坐提醒（30/45/60/90/120 分钟）、喝水提醒、按时段问候、节日与 4 月 24 日纪念日彩蛋。
+- **通用**：开机自动启动、全屏自动隐藏、全局隐藏快捷键、一键重置位置与打开小本子。
+
+---
 
 ## 目录结构
-- `web/`：跨平台共享前端舞台、60fps 粒子引擎、黄色小本子气泡、互动日记与 10 张透明 WebP 立绘
-- `linux/`：Linux GTK3 + WebKit2GTK 宿主与单文件打包脚本
-- `windows/`：Windows 原生 WPF + WebView2 宿主与编译脚本
-- `.github/workflows/release.yml`：自动构建并发布 Linux + Windows 双平台安装包
+
+```text
+EriiPet/
+├── docs/images/             # README 封面、12 动作总览与挂边效果展示图
+├── web/                     # 跨平台共享前端舞台、60fps 粒子引擎、设置页、小本子与透明 WebP 立绘
+├── windows/                 # Windows 原生 DWM 透明窗口 (DirectHost) + WebView2 宿主与编译脚本
+├── linux/                   # Linux GTK3 + WebKit2GTK 宿主与单文件 .run 打包脚本
+├── assets/                  # 应用图标 (icon.png / icon.ico)
+└── .github/workflows/       # GitHub Actions 自动编译并发布 Windows + Linux 双平台 Release
+```
 
 ## License
-MIT License（同人二次创作仅供个人桌面学习与娱乐使用）。
+
+MIT License · 同人二次创作仅供个人桌面学习与娱乐使用。

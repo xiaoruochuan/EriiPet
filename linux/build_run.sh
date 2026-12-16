@@ -35,6 +35,29 @@ if [ ! -f "\$APP_DIR/main.py" ]; then
   tail -n +"\$ARCHIVE_LINE" "\$0" | tar -xz -C "\$APP_DIR"
 fi
 
+if [ "\${1:-}" = "--install" ]; then
+  SELF_ABS="\$(cd "\$(dirname "\$0")" && pwd)/\$(basename "\$0")"
+  APPS_DIR="\${XDG_DATA_HOME:-\$HOME/.local/share}/applications"
+  ICON_DIR="\${XDG_DATA_HOME:-\$HOME/.local/share}/icons/hicolor/128x128/apps"
+  mkdir -p "\$APPS_DIR" "\$ICON_DIR"
+  cp "\$APP_DIR/icon.png" "\$ICON_DIR/eriipet.png"
+  cat > "\$APPS_DIR/eriipet.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=上杉绘梨衣桌宠
+Comment=EriiPet Desktop Pet
+Exec="\$SELF_ABS"
+Icon=eriipet
+Terminal=false
+Categories=Utility;
+StartupNotify=false
+DESKTOP
+  chmod +x "\$APPS_DIR/eriipet.desktop"
+  echo "已创建应用菜单快捷方式：\$APPS_DIR/eriipet.desktop"
+  echo "现在可以直接在系统应用菜单搜索「上杉绘梨衣桌宠」点击打开！"
+  exit 0
+fi
+
 exec python3 "\$APP_DIR/main.py" "\$@"
 __ERIIPET_ARCHIVE_BELOW__
 EOF
