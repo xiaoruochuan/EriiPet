@@ -481,7 +481,7 @@
     if (!quietNight && angerLevel < 3) {
       if (config.sit_remind && (now - lastSitAt) >= (config.sit_every || 45) * 60000) {
         lastSitAt = now;
-        renderPose("notebook");
+        renderPose("stretch");
         setAnim("anim-happy");
         burst("sparkle", 6);
         say(pick(QUOTES.sit_remind), "久坐提醒 ❀", 12000);
@@ -490,7 +490,7 @@
       }
       if (config.water_remind && (now - lastWaterAt) >= (config.water_every || 60) * 60000) {
         lastWaterAt = now;
-        renderPose("eating");
+        renderPose("drink");
         setAnim("anim-happy");
         burst("sparkle", 6);
         say(pick(QUOTES.water_remind), "喝水提醒 💧", 12000);
@@ -508,9 +508,10 @@
       return;
     }
     if (config.auto_idle && !isSleeping && currentPose === "idle" && angerLevel === 0 && idleSec > 20) {
-      const pool = ["gaming", "ducky", "sakura", "notebook", "eating"];
+      const pool = ["gaming", "ducky", "sakura", "notebook", "eating", "stretch", "drink"];
       const act = pick(pool);
       if (act === "eating") window.EriiAPI.feed("takoyaki", true);
+      else if (act === "drink") window.EriiAPI.feed("milk", true);
       else window.EriiAPI.action(act, true);
     }
   }, 24000);
@@ -659,12 +660,35 @@
       if (kind === "pat") {
         angerLevel = 0;
         incStat("pats");
+        if (dockedSide) {
+          // CrossPet-style click reaction while docked on screen edge!
+          renderPose(dockedSide === "left" ? "edge_left_peek" : "edge_right_peek");
+          setAnim("");
+          void petBody.offsetWidth;
+          setAnim("anim-edge-pat");
+          burst("heart", 8);
+          burst("sparkle", 4);
+          say(pick(QUOTES.pat), "贴边被摸头啦 ♥", 3600);
+          clearTimeout(poseTimer);
+          poseTimer = setTimeout(() => {
+            if (!dockedSide) return;
+            setAnim("");
+            renderPose(dockedSide === "left" ? (dockPeek ? "edge_left_peek" : "edge_left") : (dockPeek ? "edge_right_peek" : "edge_right"));
+          }, 3000);
+          return;
+        }
         renderPose("happy");
         setAnim("anim-pat");
         burst("heart", 7);
         burst("sparkle", 4);
         say(pick(QUOTES.pat), "绘梨衣好开心 ♥", 4200);
         resetToIdleAfter(3400);
+      } else if (kind === "stretch") {
+        renderPose("stretch");
+        setAnim("");
+        burst("sparkle", 5);
+        say("伸个大懒腰——嗯！舒服多啦~", "伸懒腰 ❀", 4600);
+        resetToIdleAfter(5500);
       } else if (kind === "poke") {
         incStat("pokes");
         pokeStreak++;
@@ -737,7 +761,7 @@
       }
       isSleeping = false;
       glow.classList.remove("golden");
-      renderPose("eating");
+      renderPose(foodId === "milk" ? "drink" : "eating");
       setAnim("anim-happy");
       burst("heart", 5);
       burst("sparkle", 6);

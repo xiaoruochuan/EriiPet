@@ -14,6 +14,8 @@
     sleeping: "sprites/sleeping.webp",
     golden_eyes: "sprites/golden_eyes.webp",
     sakura: "sprites/happy.webp",
+    stretch: "sprites/stretch.webp",
+    drink: "sprites/drink.webp",
     edge_left: "sprites/edge_left.webp",
     edge_right: "sprites/edge_right.webp",
     edge_left_peek: "sprites/edge_left_peek.webp",

@@ -263,7 +263,7 @@ html, body {
 #stage.dock-left #pet-wrap,
 #stage.dock-right #pet-wrap {
   width: 100%;
-  height: 250px;
+  height: 235px;
   justify-content: flex-end;
 }
 
@@ -273,26 +273,37 @@ html, body {
 
 #stage.dock-left #pet-body,
 #stage.dock-right #pet-body {
-  width: 250px;
-  height: 250px;
+  width: auto;
+  height: 235px;
   animation: none;
-  transition: transform 0.22s cubic-bezier(0.22, 1.15, 0.36, 1);
+  transition: transform 0.2s cubic-bezier(0.22, 1.15, 0.36, 1);
 }
 
-#stage.dock-left #pet-body img {
-  object-position: left bottom;
-}
-
+#stage.dock-left #pet-body img,
 #stage.dock-right #pet-body img {
-  object-position: right bottom;
+  width: auto;
+  height: 100%;
+  display: block;
 }
 
-#stage.dock-left.peek #pet-body {
-  transform: translateX(4px);
+#stage.dock-left #pet-body.anim-edge-pat {
+  animation: edgePatLeft 0.45s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
-#stage.dock-right.peek #pet-body {
-  transform: translateX(-4px);
+#stage.dock-right #pet-body.anim-edge-pat {
+  animation: edgePatRight 0.45s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+@keyframes edgePatRight {
+  0% { transform: translateX(0) scale(1); }
+  35% { transform: translateX(-8px) scale(1.04, 0.94); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes edgePatLeft {
+  0% { transform: translateX(0) scale(1); }
+  35% { transform: translateX(8px) scale(1.04, 0.94); }
+  100% { transform: translateX(0) scale(1); }
 }
 
 /* ---- Ornate Omamori Nameplate ---- */
