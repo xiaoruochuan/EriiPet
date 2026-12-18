@@ -190,6 +190,24 @@ html, body {
   animation: goldenPulse 1.1s ease-in-out infinite alternate;
 }
 
+#glow.skin-xiyue:not(.golden) {
+  background: radial-gradient(
+    circle,
+    rgba(255, 214, 130, 0.48) 0%,
+    rgba(255, 148, 128, 0.2) 54%,
+    rgba(255, 214, 130, 0) 76%
+  );
+}
+
+#glow.skin-summer:not(.golden) {
+  background: radial-gradient(
+    circle,
+    rgba(110, 212, 255, 0.44) 0%,
+    rgba(255, 224, 118, 0.22) 54%,
+    rgba(110, 212, 255, 0) 76%
+  );
+}
+
 #pet-body {
   position: relative;
   width: 220px;
@@ -211,7 +229,21 @@ html, body {
   pointer-events: none;
 }
 
-/* Pose animations */
+/* Pose animations & skin-exclusive idle rhythms */
+#pet-body.anim-idle-xiyue {
+  animation: xiyueFloat 4s ease-in-out infinite;
+  filter: drop-shadow(0 8px 12px rgba(154, 88, 32, 0.24));
+}
+
+#pet-body.anim-idle-summer {
+  animation: summerSway 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 6px 10px rgba(32, 108, 168, 0.22));
+}
+
+#pet-body.anim-summer-scout {
+  animation: summerSway 1.5s ease-in-out infinite;
+}
+
 #pet-body.anim-pat {
   animation: patSquish 0.52s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
@@ -351,6 +383,16 @@ html, body {
 @keyframes idleBreathe {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   50% { transform: translateY(-3px) scale(1.012, 0.992); }
+}
+
+@keyframes xiyueFloat {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-6px) scale(1.015, 0.995); }
+}
+
+@keyframes summerSway {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-4px) rotate(1.8deg); }
 }
 
 @keyframes patSquish {

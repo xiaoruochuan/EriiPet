@@ -35,6 +35,7 @@ namespace EriiPet
     {
         public int? x { get; set; }
         public int? y { get; set; }
+        public string skin { get; set; } = "default";
         public double scale { get; set; } = 1.0;
         public double text_scale { get; set; } = 1.0;
         public string custom_name { get; set; } = "";
@@ -183,6 +184,7 @@ namespace EriiPet
             {
                 _env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(_dataDir, "webview2"));
                 await _host.Web.EnsureCoreWebView2Async(_env);
+                _host.Web.ZoomFactor = _state.scale;
                 var core = _host.Web.CoreWebView2;
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.AreDevToolsEnabled = false;
@@ -192,6 +194,7 @@ namespace EriiPet
                 core.NavigationCompleted += (_, __) =>
                 {
                     _ready = true;
+                    _host.Web.ZoomFactor = _state.scale;
                     EvalJs($"window.EriiAPI && window.EriiAPI.init({_json.Serialize(BuildWebConfig())})");
                     if (!string.IsNullOrEmpty(_state.docked) && _state.edge_dock)
                     {
@@ -240,15 +243,27 @@ namespace EriiPet
                 var inner = _json.Deserialize<string>(raw);
                 if (!( _json.DeserializeObject(inner) is object[] list)) return;
                 var rects = new List<Rectangle>();
+                int hostW = Math.Max(1, _host.Width);
+                int hostH = Math.Max(1, _host.Height);
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
                 foreach (var item in list)
                 {
                     if (item is Dictionary<string, object> r)
                     {
-                        int rx = (int)Math.Floor(Convert.ToDouble(r["x"]) * _zoom);
-                        int ry = (int)Math.Floor(Convert.ToDouble(r["y"]) * _zoom);
-                        int rw = (int)Math.Ceiling(Convert.ToDouble(r["w"]) * _zoom);
-                        int rh = (int)Math.Ceiling(Convert.ToDouble(r["h"]) * _zoom);
-                        rects.Add(new Rectangle(rx, ry, Math.Max(1, rw), Math.Max(1, rh)));
+                        int rx = Math.Max(0, Math.Min(hostW - 1, (int)Math.Floor(Convert.ToDouble(r["x"], inv) * _zoom)));
+                        int ry = Math.Max(0, Math.Min(hostH - 1, (int)Math.Floor(Convert.ToDouble(r["y"], inv) * _zoom)));
+                        int rw = Math.Max(1, Math.Min(hostW - rx, (int)Math.Ceiling(Convert.ToDouble(r["w"], inv) * _zoom)));
+                        int rh = Math.Max(1, Math.Min(hostH - ry, (int)Math.Ceiling(Convert.ToDouble(r["h"], inv) * _zoom)));
+                        if (_state.edge_dock && _state.docked == "left" && rx <= 8)
+                        {
+                            rw = Math.Min(hostW, rw + rx);
+                            rx = 0;
+                        }
+                        else if (_state.edge_dock && _state.docked == "right" && (rx + rw) >= hostW - 8)
+                        {
+                            rw = Math.Max(1, hostW - rx);
+                        }
+                        rects.Add(new Rectangle(rx, ry, rw, rh));
                     }
                 }
                 _host.SetHitRects(rects);
@@ -436,24 +451,68 @@ namespace EriiPet
             int nh = (int)Math.Round(BaseH * _zoom);
             if (_host.Left > -5000)
             {
-                _host.Location = new DrawingPoint(_host.Left + (oldW - nw) / 2, _host.Top + (oldH - nh));
+                var wa = Forms.Screen.FromHandle(_host.Handle).WorkingArea;
+                int nx, ny;
+                if (_state.edge_dock && _state.docked == "left")
+                {
+                    nx = wa.Left;
+                    ny = Math.Max(wa.Top, Math.Min(wa.Bottom - nh, _host.Top + (oldH - nh) / 2));
+                }
+                else if (_state.edge_dock && _state.docked == "right")
+                {
+                    nx = wa.Right - nw;
+                    ny = Math.Max(wa.Top, Math.Min(wa.Bottom - nh, _host.Top + (oldH - nh) / 2));
+                }
+                else
+                {
+                    nx = Math.Max(wa.Left, Math.Min(wa.Right - nw, _host.Left + (oldW - nw) / 2));
+                    ny = Math.Max(wa.Top, Math.Min(wa.Bottom - nh, _host.Top + (oldH - nh)));
+                }
+                _host.Bounds = new Rectangle(nx, ny, nw, nh);
+                _state.x = nx;
+                _state.y = ny;
+                SaveState();
             }
-            _host.Size = new DrawingSize(nw, nh);
+            else
+            {
+                _host.Size = new DrawingSize(nw, nh);
+            }
             if (_host.Web != null) _host.Web.ZoomFactor = _state.scale;
             _lastHitJson = null;
+            if (_ready)
+            {
+                EvalJs($"window.EriiAPI && window.EriiAPI.setScale({_state.scale.ToString(System.Globalization.CultureInfo.InvariantCulture)})");
+                _ = UpdateHitRectsAsync();
+            }
         }
 
         private void RestorePosition()
         {
-            var wa = Forms.Screen.PrimaryScreen.WorkingArea;
-            if (_state.x.HasValue && _state.y.HasValue)
+            var scr = (_state.x.HasValue && _state.y.HasValue)
+                ? Forms.Screen.FromPoint(new DrawingPoint(_state.x.Value, _state.y.Value))
+                : Forms.Screen.PrimaryScreen;
+            var wa = scr.WorkingArea;
+            if (!_state.edge_dock) _state.docked = null;
+            int nx, ny;
+            if (_state.edge_dock && (_state.docked == "left" || _state.docked == "right"))
             {
-                _host.Location = new DrawingPoint(_state.x.Value, _state.y.Value);
+                int rawY = _state.y ?? (wa.Bottom - _host.Height - 12);
+                nx = _state.docked == "left" ? wa.Left : wa.Right - _host.Width;
+                ny = Math.Max(wa.Top, Math.Min(wa.Bottom - _host.Height, rawY));
+            }
+            else if (_state.x.HasValue && _state.y.HasValue)
+            {
+                nx = Math.Max(wa.Left, Math.Min(wa.Right - _host.Width, _state.x.Value));
+                ny = Math.Max(wa.Top, Math.Min(wa.Bottom - _host.Height, _state.y.Value));
             }
             else
             {
-                _host.Location = new DrawingPoint(wa.Right - _host.Width - 24, wa.Bottom - _host.Height - 12);
+                nx = wa.Right - _host.Width - 24;
+                ny = wa.Bottom - _host.Height - 12;
             }
+            _host.Location = new DrawingPoint(nx, ny);
+            _state.x = nx;
+            _state.y = ny;
         }
 
         private void Recenter()
@@ -561,12 +620,42 @@ namespace EriiPet
             feed.DropDownItems.Add("热牛奶", null, (_, __) => EvalJs("window.EriiAPI.feed('milk')"));
             menu.Items.Add(feed);
 
+            var skinMenu = new Forms.ToolStripMenuItem("换皮肤");
+            var curSkin = string.IsNullOrEmpty(_state.skin) ? "default" : _state.skin;
+            foreach (var sk in new[] {
+                new[] { "default", "原版 · 红白巫女" },
+                new[] { "xiyue", "汐月神枢" },
+                new[] { "summer", "夏日小黄鸭海盗" }
+            })
+            {
+                var sid = sk[0];
+                var si = new Forms.ToolStripMenuItem(sk[1]) { Checked = (curSkin == sid) };
+                si.Click += (_, __) => ApplySettingsPatch(new Dictionary<string, object> { ["skin"] = sid });
+                skinMenu.DropDownItems.Add(si);
+            }
+            menu.Items.Add(skinMenu);
+
             var play = new Forms.ToolStripMenuItem("陪绘梨衣玩");
-            play.DropDownItems.Add("打 Switch 游戏机", null, (_, __) => EvalJs("window.EriiAPI.action('gaming')"));
-            play.DropDownItems.Add("抱小黄鸭", null, (_, __) => EvalJs("window.EriiAPI.action('ducky')"));
-            play.DropDownItems.Add("看樱花飘落", null, (_, __) => EvalJs("window.EriiAPI.action('sakura')"));
-            play.DropDownItems.Add("举小本子写字", null, (_, __) => EvalJs("window.EriiAPI.action('notebook')"));
-            play.DropDownItems.Add("抱着小黄鸭小睡", null, (_, __) => EvalJs("window.EriiAPI.action('sleep')"));
+            if (curSkin == "xiyue")
+            {
+                play.DropDownItems.Add("✦ 敕月审判", null, (_, __) => EvalJs("window.EriiAPI.action('xiyue_dragon')"));
+                play.DropDownItems.Add("胧月蝶舞", null, (_, __) => EvalJs("window.EriiAPI.action('xiyue_butterfly')"));
+                play.DropDownItems.Add("胧月轻眠", null, (_, __) => EvalJs("window.EriiAPI.action('sleep')"));
+            }
+            else if (curSkin == "summer")
+            {
+                play.DropDownItems.Add("水枪滋水！", null, (_, __) => EvalJs("window.EriiAPI.action('summer_watergun')"));
+                play.DropDownItems.Add("泳圈漂浮", null, (_, __) => EvalJs("window.EriiAPI.action('summer_float')"));
+                play.DropDownItems.Add("泳圈午睡", null, (_, __) => EvalJs("window.EriiAPI.action('sleep')"));
+            }
+            else
+            {
+                play.DropDownItems.Add("打 Switch 游戏机", null, (_, __) => EvalJs("window.EriiAPI.action('gaming')"));
+                play.DropDownItems.Add("抱小黄鸭", null, (_, __) => EvalJs("window.EriiAPI.action('ducky')"));
+                play.DropDownItems.Add("看樱花飘落", null, (_, __) => EvalJs("window.EriiAPI.action('sakura')"));
+                play.DropDownItems.Add("举小本子写字", null, (_, __) => EvalJs("window.EriiAPI.action('notebook')"));
+                play.DropDownItems.Add("抱着小黄鸭小睡", null, (_, __) => EvalJs("window.EriiAPI.action('sleep')"));
+            }
             menu.Items.Add(play);
 
             menu.Items.Add("黄金瞳彩蛋（言灵·审判）", null, (_, __) => EvalJs("window.EriiAPI.action('golden_eyes')"));
@@ -583,7 +672,7 @@ namespace EriiPet
             }
             menu.Items.Add(sizeMenu);
 
-            menu.Items.Add("设置…", null, (_, __) => OpenSettings());
+            menu.Items.Add("设置 / 换装…", null, (_, __) => OpenSettings());
             menu.Items.Add("重置到右下角", null, (_, __) => Recenter());
             menu.Items.Add(_hidden ? "叫她出来" : "暂时隐藏", null, (_, __) => ToggleHidden());
             menu.Items.Add(new Forms.ToolStripSeparator());
@@ -613,11 +702,11 @@ namespace EriiPet
             }
             _settingsWin = new Window
             {
-                Title = "上杉绘梨衣 · 设置",
-                Width = 560,
-                Height = 620,
+                Title = "上杉绘梨衣 · 设置与换装",
+                Width = 580,
+                Height = 680,
                 MinWidth = 480,
-                MinHeight = 520,
+                MinHeight = 540,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen
             };
             _settingsWv = new WpfWebView2();
@@ -641,7 +730,25 @@ namespace EriiPet
                         if (m == null) return;
                         var kind = m.ContainsKey("type") ? Convert.ToString(m["type"]) : "";
                         if (kind == "patch" && m.ContainsKey("patch") && m["patch"] is Dictionary<string, object> patch)
-                            _ui.BeginInvoke(new Action(() => ApplySettingsPatch(patch)));
+                            _ui.BeginInvoke(new Action(() => ApplySettingsPatch(patch, true)));
+                        else if (kind == "action" && m.ContainsKey("action"))
+                        {
+                            var act = Convert.ToString(m["action"]) ?? "";
+                            if (act.Length > 0 && act.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'))
+                            {
+                                _ui.BeginInvoke(new Action(() =>
+                                {
+                                    if (_hidden)
+                                    {
+                                        _hidden = false;
+                                        _fullscreenHidden = false;
+                                        _host.ForcePassThrough = false;
+                                        _host.SetVisible(true);
+                                    }
+                                    EvalJs($"window.EriiAPI && window.EriiAPI.action({_json.Serialize(act)})");
+                                }));
+                            }
+                        }
                         else if (kind == "recenter")
                             _ui.BeginInvoke(new Action(Recenter));
                         else if (kind == "open_notebook")
@@ -665,12 +772,20 @@ namespace EriiPet
             catch { }
         }
 
-        private void ApplySettingsPatch(Dictionary<string, object> p)
+        private void ApplySettingsPatch(Dictionary<string, object> p, bool fromSettings = false)
         {
             bool needResize = false;
             bool needHotkey = false;
-            if (p.TryGetValue("scale", out var vScale)) { _state.scale = Math.Max(0.6, Math.Min(1.6, Convert.ToDouble(vScale))); needResize = true; }
-            if (p.TryGetValue("text_scale", out var vTxt)) _state.text_scale = Math.Max(0.7, Math.Min(1.5, Convert.ToDouble(vTxt)));
+            bool skinChanged = false;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (p.TryGetValue("skin", out var vSkin))
+            {
+                var sk = Convert.ToString(vSkin) ?? "default";
+                if (sk != "default" && sk != "xiyue" && sk != "summer") sk = "default";
+                if (_state.skin != sk) { _state.skin = sk; skinChanged = true; }
+            }
+            if (p.TryGetValue("scale", out var vScale)) { _state.scale = Math.Max(0.6, Math.Min(1.6, Convert.ToDouble(vScale, inv))); needResize = true; }
+            if (p.TryGetValue("text_scale", out var vTxt)) _state.text_scale = Math.Max(0.7, Math.Min(1.5, Convert.ToDouble(vTxt, inv)));
             if (p.TryGetValue("custom_name", out var vName)) _state.custom_name = Convert.ToString(vName) ?? "";
             if (p.TryGetValue("always_on_top", out var vTop)) { _state.always_on_top = Convert.ToBoolean(vTop); _host.Topmost = _state.always_on_top; }
             if (p.TryGetValue("sakura", out var vSak)) _state.sakura = Convert.ToBoolean(vSak);
@@ -694,6 +809,7 @@ namespace EriiPet
             SaveState();
             if (needResize) ResizeHost();
             if (needHotkey) RegisterHideHotkey();
+            if (skinChanged || (needResize && !fromSettings)) RefreshSettings();
             EvalJs($"window.EriiAPI && window.EriiAPI.updateConfig({_json.Serialize(BuildWebConfig())})");
         }
 
@@ -806,6 +922,9 @@ namespace EriiPet
                 }
                 catch { }
             }
+            if (st.skin != "default" && st.skin != "xiyue" && st.skin != "summer") st.skin = "default";
+            if (st.scale < 0.6 || st.scale > 1.6 || double.IsNaN(st.scale)) st.scale = 1.0;
+            if (!st.edge_dock) st.docked = null;
             if (st.stats == null) st.stats = new PetStats();
             if (string.IsNullOrEmpty(st.stats.first_met))
                 st.stats.first_met = DateTime.Now.ToString("yyyy-MM-dd");

@@ -20,6 +20,13 @@ cat > "$OUT_FILE" <<EOF
 # EriiPet (上杉绘梨衣桌宠) — Single-File Self-Contained Linux Desktop Pet
 # Usage:
 #   ./EriiPet-Linux.run                  Launch desktop pet
+#   ./EriiPet-Linux.run --install        Create application menu shortcut
+#   ./EriiPet-Linux.run --settings       Open Settings & Wardrobe window
+#   ./EriiPet-Linux.run --skin <id>      Switch skin (default|xiyue|summer)
+#   ./EriiPet-Linux.run --action <id>    Play interaction animation
+#   ./EriiPet-Linux.run --feed <id>      Feed snack (takoyaki|daifuku|milk)
+#   ./EriiPet-Linux.run --scale <0.6-1.6> Resize desktop pet
+#   ./EriiPet-Linux.run --dock <side>    Dock/undock edge (left|right|none)
 #   ./EriiPet-Linux.run --toggle         Show / hide
 #   ./EriiPet-Linux.run --bring-to-front Reset position to bottom-right
 #   ./EriiPet-Linux.run --quit           Gracefully quit
@@ -28,6 +35,8 @@ set -euo pipefail
 
 CACHE_BASE="\${XDG_CACHE_HOME:-\$HOME/.cache}/eriipet"
 APP_DIR="\$CACHE_BASE/bundle-$HASH"
+SELF_ABS="\$(cd "\$(dirname "\$0")" && pwd)/\$(basename "\$0")"
+export ERIIPET_SELF="\$SELF_ABS"
 
 if [ ! -f "\$APP_DIR/main.py" ]; then
   mkdir -p "\$APP_DIR"
@@ -36,7 +45,6 @@ if [ ! -f "\$APP_DIR/main.py" ]; then
 fi
 
 if [ "\${1:-}" = "--install" ]; then
-  SELF_ABS="\$(cd "\$(dirname "\$0")" && pwd)/\$(basename "\$0")"
   APPS_DIR="\${XDG_DATA_HOME:-\$HOME/.local/share}/applications"
   ICON_DIR="\${XDG_DATA_HOME:-\$HOME/.local/share}/icons/hicolor/128x128/apps"
   mkdir -p "\$APPS_DIR" "\$ICON_DIR"

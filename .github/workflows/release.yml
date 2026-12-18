@@ -37,6 +37,7 @@ jobs:
           path: dist/EriiPet-Windows.zip
 
   release:
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [build-linux, build-windows]
     runs-on: ubuntu-latest
     steps:
@@ -47,15 +48,23 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
-          name: "EriiPet 上杉绘梨衣桌宠 (Linux + Windows)"
+          tag_name: ${{ github.ref_name }}
+          name: "EriiPet 上杉绘梨衣桌宠 (${{ github.ref_name }} · Linux + Windows)"
           body: |
-            ## 上杉绘梨衣独立桌宠 · EriiPet
+            ## 上杉绘梨衣独立桌宠 · EriiPet (${{ github.ref_name }})
             不绑定任何网站、软件或 AI 模型的纯桌面互动桌宠，支持 **Windows 10/11** 与 **Linux**。
+
+            ### 本次更新亮点
+            - **全新换装系统（3 套完整 Q 版皮肤）**：
+              - **原版 · 红白巫女**：手拿 Switch、抱小黄鸭、举 `Sakura 大好き♡` 小本子、抱轻松熊挂边
+              - **汐月神枢**：鎏金蝶链赤黑长裙、`敕月审判`（Q 版白龙）、`胧月蝶舞`、`抱小白龙轻眠`、月纹瓷杯热牛奶、`黄金瞳 · 汐月审判` 与发光灵蝶粒子
+              - **夏日小黄鸭海盗**：蓝白海盗船长帽与晴日泳装、`水枪滋水！`、`泳圈漂浮`、坐在小黄鸭泳圈上吃章鱼烧/大福/喝热牛奶、`黄金瞳 · 海盗审判` 与海洋泡泡特效
+            - **五分页「设置与换装」窗口**：新增「换装皮肤」画廊、悬浮预览切换与专属动作即时试演
+            - **跨平台贴边与缩放全面优化**：多显示器接缝防误吸附、60%–160% 精准缩边锚定与命中区同步、Linux 托盘单勾选状态与自启 `.run` 路径修复
 
             ### 下载说明
             - **Windows**：下载 `EriiPet-Windows.zip`，解压后直接双击 `EriiPet.exe` 运行（使用系统自带 .NET 4.8 与 WebView2，无需安装运行库）。
-            - **Linux**：下载 `EriiPet-Linux.run`，执行 `chmod +x EriiPet-Linux.run && ./EriiPet-Linux.run` 即可运行。
+            - **Linux**：下载 `EriiPet-Linux.run`，执行 `chmod +x EriiPet-Linux.run && ./EriiPet-Linux.run` 即可运行（执行 `--install` 可加入系统应用菜单）。
           files: |
             release-assets/EriiPet-Linux.run
             release-assets/EriiPet-Windows.zip

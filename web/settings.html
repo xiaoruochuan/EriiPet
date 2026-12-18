@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <title>上杉绘梨衣 · 设置</title>
+  <title>上杉绘梨衣 · 设置与换装</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -13,7 +13,9 @@
       --muted: #8b605b;
       --accent: #c92a3e;
       --accent-soft: #fff0f2;
-      --gold: #d99b26;
+      --hero-bg-1: #fff3e6;
+      --hero-bg-2: #ffe5ea;
+      --glow-color: rgba(255, 196, 208, 0.55);
     }
     body {
       background: var(--bg);
@@ -25,33 +27,109 @@
       flex-direction: column;
       overflow: hidden;
     }
-    .topbar {
+
+    /* CrossPet-style Hero Stage */
+    .hero {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 14px 18px 10px;
-      background: linear-gradient(135deg, #fff3e6 0%, #ffe9ed 100%);
+      justify-content: space-between;
+      gap: 14px;
+      min-height: 158px;
+      padding: 14px 20px;
+      background: linear-gradient(135deg, var(--hero-bg-1) 0%, var(--hero-bg-2) 100%);
       border-bottom: 1.5px solid var(--line);
+      overflow: hidden;
+      transition: background 0.35s ease;
     }
-    .topbar img {
-      width: 36px;
-      height: 36px;
+    .hero::before {
+      content: "";
+      position: absolute;
+      right: -28px;
+      top: -32px;
+      width: 220px;
+      height: 220px;
       border-radius: 50%;
-      background: #fff;
-      border: 1.5px solid #e7b5a8;
-      object-fit: contain;
+      background: radial-gradient(circle, var(--glow-color) 0%, rgba(255, 255, 255, 0) 72%);
+      pointer-events: none;
     }
-    .topbar h1 { font-size: 16px; color: var(--accent); }
-    .topbar .sub { font-size: 11.5px; color: var(--muted); }
+    .hero-meta {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-width: 0;
+    }
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hero h1 {
+      font-size: 19px;
+      color: var(--accent);
+      letter-spacing: 0.3px;
+      transition: color 0.3s ease;
+    }
+    .hero-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      transition: background 0.3s ease;
+    }
+    .hero-badge.peek {
+      background: #6c5b7b;
+    }
+    .hero-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+      opacity: 0.85;
+    }
+    .hero-desc {
+      margin-top: 5px;
+      font-size: 11.5px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+    .hero-stage {
+      position: relative;
+      z-index: 2;
+      width: 138px;
+      height: 138px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hero-stage img {
+      width: 136px;
+      height: 136px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 10px rgba(72, 24, 24, 0.2));
+      transition: opacity 0.2s ease, transform 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+    .hero-stage img.swapping {
+      opacity: 0;
+      transform: translateY(10px) scale(0.95);
+    }
+
+    /* Navigation Tabs */
     .tabs {
       display: flex;
       gap: 6px;
-      padding: 10px 16px 0;
+      padding: 9px 16px 0;
       background: #fff4e8;
       border-bottom: 1.5px solid var(--line);
+      overflow-x: auto;
     }
     .tab {
-      padding: 7px 14px;
+      padding: 7px 13px;
       border-radius: 9px 9px 0 0;
       border: 1.5px solid transparent;
       border-bottom: none;
@@ -59,8 +137,11 @@
       color: var(--muted);
       font-weight: 600;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12.8px;
+      white-space: nowrap;
+      transition: color 0.2s ease;
     }
+    .tab:hover { color: var(--accent); }
     .tab.active {
       background: var(--panel);
       color: var(--accent);
@@ -68,14 +149,92 @@
       position: relative;
       top: 1.5px;
     }
+
     .content {
       flex: 1;
       overflow-y: auto;
-      padding: 16px 18px 22px;
+      padding: 14px 18px 20px;
       background: var(--panel);
     }
     .pane { display: none; flex-direction: column; gap: 12px; }
     .pane.active { display: flex; }
+
+    /* Skin Gallery Cards (CrossPet Outfit Wardrobe Style) */
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .skin-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 10px 8px 10px;
+      border-radius: 13px;
+      border: 2px solid var(--line);
+      background: #fffdf9;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.2s, box-shadow 0.2s, background 0.2s;
+    }
+    .skin-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--card-accent, var(--accent));
+      box-shadow: 0 6px 16px rgba(80, 40, 30, 0.12);
+    }
+    .skin-card.on {
+      border-color: var(--card-accent, var(--accent));
+      background: #fff;
+      box-shadow: 0 0 0 1px var(--card-accent, var(--accent)), 0 6px 16px rgba(80, 40, 30, 0.1);
+    }
+    .skin-thumb {
+      width: 112px;
+      height: 112px;
+      border-radius: 10px;
+      background: radial-gradient(circle, var(--card-glow, rgba(255, 220, 220, 0.4)) 0%, rgba(255, 250, 244, 0.6) 76%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      margin-bottom: 7px;
+    }
+    .skin-thumb img {
+      width: 106px;
+      height: 106px;
+      object-fit: contain;
+      transition: transform 0.25s ease;
+    }
+    .skin-card:hover .skin-thumb img {
+      transform: scale(1.06);
+    }
+    .skin-name {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .skin-tag {
+      margin-top: 2px;
+      font-size: 10.8px;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+    .skin-pill {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      color: #fff;
+      background: var(--card-accent, var(--accent));
+      display: none;
+    }
+    .skin-card.on .skin-pill {
+      display: inline-block;
+    }
+
     .card {
       background: #fffcf7;
       border: 1.5px solid var(--line);
@@ -83,7 +242,20 @@
       padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 11px;
+      gap: 10px;
+    }
+    .card-hd {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .card-hd small {
+      font-weight: 500;
+      font-size: 11.2px;
+      color: var(--muted);
     }
     .row {
       display: flex;
@@ -136,39 +308,71 @@
     }
     .switch input:checked + .track { background: var(--accent); }
     .switch input:checked + .track::after { transform: translateX(19px); }
-    .btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn {
-      padding: 7px 14px;
+      padding: 6px 12px;
       border-radius: 9px;
-      border: 1.5px solid #e2b4a8;
+      border: 1.5px solid var(--line);
       background: var(--accent-soft);
       color: var(--accent);
       font-weight: 700;
-      font-size: 12.5px;
+      font-size: 12.2px;
       cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
     }
-    .btn:hover { background: #ffe1e6; }
+    .btn:hover { filter: brightness(0.96); transform: translateY(-1px); }
+    .btn:active { transform: scale(0.97); }
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <img src="sprites/idle.webp" alt="Erii" />
-    <div>
-      <h1>上杉绘梨衣 · EriiPet 设置</h1>
-      <div class="sub">独立桌面互动桌宠 · 所有修改实时生效</div>
+  <header class="hero">
+    <div class="hero-meta">
+      <div class="hero-title-row">
+        <h1 id="heroTitle">上杉绘梨衣</h1>
+        <span class="hero-badge" id="heroBadge">穿戴中 · 红白巫女</span>
+      </div>
+      <div class="hero-sub" id="heroSub">Switch · 小黄鸭 · 星空红眸</div>
+      <div class="hero-desc" id="heroDesc">经典红白巫女服与星空四角星芒红眸，爱打 Switch、抱小黄鸭，喜欢在樱花雨下写小本子。</div>
     </div>
-  </div>
+    <div class="hero-stage">
+      <img id="heroImg" src="sprites/idle.webp" alt="Erii Preview" />
+    </div>
+  </header>
 
   <div class="tabs">
-    <button class="tab active" data-tab="appearance">外观</button>
+    <button class="tab active" data-tab="skins">换装皮肤</button>
+    <button class="tab" data-tab="appearance">外观</button>
     <button class="tab" data-tab="behavior">互动与行为</button>
     <button class="tab" data-tab="reminders">提醒与节日</button>
     <button class="tab" data-tab="general">通用</button>
   </div>
 
   <div class="content">
-    <!-- Tab 1: Appearance -->
-    <div class="pane active" id="pane-appearance">
+    <!-- Tab 1: CrossPet-style Skin Gallery -->
+    <div class="pane active" id="pane-skins">
+      <div class="skin-grid" id="skinGrid"></div>
+
+      <div class="card">
+        <div class="card-hd">
+          <span>当前皮肤专属动作试演</span>
+          <small>点击立刻在桌面演示，含专属眼神与粒子特效</small>
+        </div>
+        <div class="btns" id="actionBar"></div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="meta">
+            <div class="title">自定义昵称</div>
+            <div class="desc">留空默认显示「上杉绘梨衣」</div>
+          </div>
+          <input type="text" id="f-name" placeholder="上杉绘梨衣" style="width: 155px;" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Appearance -->
+    <div class="pane" id="pane-appearance">
       <div class="card">
         <div class="row">
           <div class="meta">
@@ -190,13 +394,6 @@
             <span class="val" id="v-text-scale">100%</span>
           </div>
         </div>
-        <div class="row">
-          <div class="meta">
-            <div class="title">自定义昵称</div>
-            <div class="desc">留空默认显示「上杉绘梨衣」</div>
-          </div>
-          <input type="text" id="f-name" placeholder="上杉绘梨衣" style="width: 150px;" />
-        </div>
       </div>
 
       <div class="card">
@@ -209,15 +406,15 @@
         </div>
         <div class="row">
           <div class="meta">
-            <div class="title">柔和樱色光晕</div>
-            <div class="desc">在绘梨衣身后显示淡淡的暖樱光环</div>
+            <div class="title">柔和主题光晕</div>
+            <div class="desc">在绘梨衣身后显示随皮肤变化的暖樱 / 汐月金 / 晴空蓝光环</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-glow" /><span class="track"></span></label>
         </div>
         <div class="row">
           <div class="meta">
-            <div class="title">樱花飘落特效</div>
-            <div class="desc">桌面周围缓缓飘落樱花花瓣</div>
+            <div class="title">主题氛围粒子特效</div>
+            <div class="desc">桌面周围飘落专属粒子（原皮樱花 / 汐月灵蝶 / 夏日泡泡）</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-sakura" /><span class="track"></span></label>
         </div>
@@ -231,27 +428,27 @@
       </div>
     </div>
 
-    <!-- Tab 2: Behavior -->
+    <!-- Tab 3: Behavior -->
     <div class="pane" id="pane-behavior">
       <div class="card">
         <div class="row">
           <div class="meta">
             <div class="title">屏幕边缘贴边</div>
-            <div class="desc">拖到屏幕左/右边缘松手自动缩边，鼠标靠近时探头偷看</div>
+            <div class="desc">拖到屏幕左/右边缘松手按当前皮肤专属姿势贴边，鼠标靠近时探头偷看</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-edge-dock" /><span class="track"></span></label>
         </div>
         <div class="row">
           <div class="meta">
             <div class="title">自主玩耍 / 卖萌</div>
-            <div class="desc">闲着时自己打 Switch、抱小黄鸭、吃章鱼烧、看樱花、写小本子</div>
+            <div class="desc">闲着时按当前皮肤自主演绎专属动作（打Switch / 召唤白龙 / 滋水枪等）</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-auto-idle" /><span class="track"></span></label>
         </div>
         <div class="row">
           <div class="meta">
             <div class="title">不睡觉</div>
-            <div class="desc">开启后即使长时间不互动也不会抱着小黄鸭睡着</div>
+            <div class="desc">开启后即使长时间不互动也不会进入小睡状态</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-no-sleep" /><span class="track"></span></label>
         </div>
@@ -272,7 +469,7 @@
       </div>
     </div>
 
-    <!-- Tab 3: Reminders -->
+    <!-- Tab 4: Reminders -->
     <div class="pane" id="pane-reminders">
       <div class="card">
         <div class="row">
@@ -322,14 +519,14 @@
         <div class="row">
           <div class="meta">
             <div class="title">节日与纪念日彩蛋</div>
-            <div class="desc">元旦、春节、端午、中秋、万圣节、圣诞节与 4月24日天空树纪念日</div>
+            <div class="desc">元旦、4月24日天空树纪念日、国庆、万圣节与圣诞节专属问候</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-holiday-greet" /><span class="track"></span></label>
         </div>
       </div>
     </div>
 
-    <!-- Tab 4: General -->
+    <!-- Tab 5: General -->
     <div class="pane" id="pane-general">
       <div class="card">
         <div class="row">
@@ -342,7 +539,7 @@
         <div class="row">
           <div class="meta">
             <div class="title">全屏自动隐藏</div>
-            <div class="desc">全屏看视频或玩游戏时自动藏起来不遮挡画面</div>
+            <div class="desc">Windows 下全屏看视频或玩游戏时自动藏起来不遮挡画面</div>
           </div>
           <label class="switch"><input type="checkbox" id="f-fullscreen-hide" /><span class="track"></span></label>
         </div>
@@ -368,6 +565,7 @@
     </div>
   </div>
 
+  <script src="erii_art.js"></script>
   <script>
     function post(obj) {
       try {
@@ -394,7 +592,189 @@
 
     const el = (id) => document.getElementById(id);
 
+    const THEMES = {
+      default: {
+        accent: "#c92a3e",
+        soft: "#fff0f2",
+        h1: "#fff3e6",
+        h2: "#ffe5ea",
+        glow: "rgba(255, 196, 208, 0.58)",
+        cardGlow: "rgba(255, 185, 200, 0.42)"
+      },
+      xiyue: {
+        accent: "#b5691d",
+        soft: "#fff5e5",
+        h1: "#fff6e7",
+        h2: "#fde4c8",
+        glow: "rgba(255, 206, 128, 0.58)",
+        cardGlow: "rgba(255, 198, 125, 0.42)"
+      },
+      summer: {
+        accent: "#197bbd",
+        soft: "#eaf7ff",
+        h1: "#eef9ff",
+        h2: "#d8f0ff",
+        glow: "rgba(116, 214, 255, 0.56)",
+        cardGlow: "rgba(128, 214, 255, 0.4)"
+      }
+    };
+
+    let currentSkinId = "default";
+    let customName = "";
+    let peekSkinId = null;
+    let unpeekTimer = null;
+    let currentHeroSrc = "";
+
+    function applyThemeVars(skinId) {
+      const t = THEMES[skinId] || THEMES.default;
+      const r = document.documentElement.style;
+      r.setProperty("--accent", t.accent);
+      r.setProperty("--accent-soft", t.soft);
+      r.setProperty("--hero-bg-1", t.h1);
+      r.setProperty("--hero-bg-2", t.h2);
+      r.setProperty("--glow-color", t.glow);
+    }
+
+    function swapHeroImg(src) {
+      const img = el("heroImg");
+      if (!src || src === currentHeroSrc) return;
+      currentHeroSrc = src;
+      const probe = new Image();
+      probe.src = src;
+      img.classList.add("swapping");
+      const finish = () => {
+        if (currentHeroSrc !== src) return;
+        img.src = src;
+        requestAnimationFrame(() => img.classList.remove("swapping"));
+      };
+      if (probe.decode) {
+        probe.decode().then(finish).catch(finish);
+      } else {
+        setTimeout(finish, 90);
+      }
+    }
+
+    function renderHeroStage() {
+      const skins = window.EriiSkins;
+      if (!skins) return;
+      const shownId = peekSkinId || currentSkinId;
+      const shown = skins.get(shownId);
+      const isPeeking = !!peekSkinId && peekSkinId !== currentSkinId;
+      applyThemeVars(shown.id);
+      el("heroTitle").textContent = customName || "上杉绘梨衣";
+      const badge = el("heroBadge");
+      badge.textContent = isPeeking ? `预览中 · ${shown.shortName}` : `穿戴中 · ${shown.shortName}`;
+      badge.classList.toggle("peek", isPeeking);
+      el("heroSub").textContent = shown.subtitle;
+      el("heroDesc").textContent = shown.desc;
+      swapHeroImg(shown.preview);
+    }
+
+    function peekAt(skinId) {
+      clearTimeout(unpeekTimer);
+      if (peekSkinId !== skinId) {
+        peekSkinId = skinId;
+        renderHeroStage();
+      }
+    }
+
+    function unpeekSoon() {
+      clearTimeout(unpeekTimer);
+      unpeekTimer = setTimeout(() => {
+        peekSkinId = null;
+        renderHeroStage();
+      }, 260);
+    }
+
+    function buildSkinCards() {
+      const skins = window.EriiSkins;
+      if (!skins) return;
+      const grid = el("skinGrid");
+      grid.innerHTML = "";
+      skins.list.forEach((sk) => {
+        const th = THEMES[sk.id] || THEMES.default;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "skin-card";
+        card.dataset.skin = sk.id;
+        card.style.setProperty("--card-accent", th.accent);
+        card.style.setProperty("--card-glow", th.cardGlow);
+        card.innerHTML = `
+          <span class="skin-pill">穿戴中</span>
+          <div class="skin-thumb"><img src="${sk.preview}" alt="${sk.name}" /></div>
+          <div class="skin-name">${sk.name}</div>
+          <div class="skin-tag">${sk.subtitle}</div>
+        `;
+        card.addEventListener("mouseenter", () => peekAt(sk.id));
+        card.addEventListener("mouseleave", unpeekSoon);
+        card.addEventListener("click", () => {
+          clearTimeout(unpeekTimer);
+          peekSkinId = null;
+          currentSkinId = sk.id;
+          syncSkinSelectionUI();
+          sendPatch({ skin: sk.id });
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderActionBar() {
+      const skins = window.EriiSkins;
+      if (!skins) return;
+      const skin = skins.get(currentSkinId);
+      const bar = el("actionBar");
+      bar.innerHTML = "";
+      skin.exclusiveActions.forEach((act) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn";
+        b.textContent = act.label;
+        b.addEventListener("click", () => post({ type: "action", action: act.id }));
+        bar.appendChild(b);
+      });
+      const patBtn = document.createElement("button");
+      patBtn.type = "button";
+      patBtn.className = "btn";
+      patBtn.textContent = "摸摸头 ♥";
+      patBtn.addEventListener("click", () => post({ type: "action", action: "pat" }));
+      bar.appendChild(patBtn);
+
+      const shyBtn = document.createElement("button");
+      shyBtn.type = "button";
+      shyBtn.className = "btn";
+      shyBtn.textContent = "戳一下脸颊";
+      shyBtn.addEventListener("click", () => post({ type: "action", action: "poke" }));
+      bar.appendChild(shyBtn);
+    }
+
+    function syncSkinSelectionUI() {
+      document.querySelectorAll(".skin-card").forEach((c) => {
+        c.classList.toggle("on", c.dataset.skin === currentSkinId);
+      });
+      renderHeroStage();
+      renderActionBar();
+    }
+
+    buildSkinCards();
+    syncSkinSelectionUI();
+
+    let scalePatchTimer = null;
+    let scaleSliding = false;
+    el("f-scale").addEventListener("pointerdown", () => { scaleSliding = true; });
+    window.addEventListener("pointerup", () => { scaleSliding = false; });
     el("f-scale").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      el("v-scale").textContent = v + "%";
+      clearTimeout(scalePatchTimer);
+      scalePatchTimer = setTimeout(() => {
+        scalePatchTimer = null;
+        sendPatch({ scale: v / 100 });
+      }, 50);
+    });
+    el("f-scale").addEventListener("change", (e) => {
+      scaleSliding = false;
+      clearTimeout(scalePatchTimer);
+      scalePatchTimer = null;
       const v = Number(e.target.value);
       el("v-scale").textContent = v + "%";
       sendPatch({ scale: v / 100 });
@@ -404,7 +784,23 @@
       el("v-text-scale").textContent = v + "%";
       sendPatch({ text_scale: v / 100 });
     });
-    el("f-name").addEventListener("change", (e) => sendPatch({ custom_name: e.target.value.trim() }));
+    let namePatchTimer = null;
+    el("f-name").addEventListener("input", (e) => {
+      customName = e.target.value.trim();
+      renderHeroStage();
+      clearTimeout(namePatchTimer);
+      namePatchTimer = setTimeout(() => {
+        namePatchTimer = null;
+        sendPatch({ custom_name: customName });
+      }, 260);
+    });
+    el("f-name").addEventListener("change", (e) => {
+      clearTimeout(namePatchTimer);
+      namePatchTimer = null;
+      customName = e.target.value.trim();
+      renderHeroStage();
+      sendPatch({ custom_name: customName });
+    });
 
     [
       ["f-nameplate", "nameplate"],
@@ -434,13 +830,19 @@
 
     window.renderSettings = function (cfg) {
       if (!cfg) return;
+      currentSkinId = cfg.skin || "default";
+      customName = cfg.custom_name || "";
+      syncSkinSelectionUI();
+
       const sc = Math.round((cfg.scale || 1) * 100);
-      el("f-scale").value = sc;
-      el("v-scale").textContent = sc + "%";
+      if (!scaleSliding && !scalePatchTimer) {
+        el("f-scale").value = sc;
+        el("v-scale").textContent = sc + "%";
+      }
       const tsc = Math.round((cfg.text_scale || 1) * 100);
       el("f-text-scale").value = tsc;
       el("v-text-scale").textContent = tsc + "%";
-      el("f-name").value = cfg.custom_name || "";
+      el("f-name").value = customName;
       el("f-nameplate").checked = !!cfg.nameplate;
       el("f-glow").checked = cfg.glow !== false;
       el("f-sakura").checked = cfg.sakura !== false;
